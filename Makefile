@@ -149,6 +149,26 @@ secrets: $(NEED_IMAGE) ## Scan the working tree and the full git history for sec
 autoupdate: sync ## Bump the hook revisions in .pre-commit-config.yaml
 	$(IN_IMAGE) prek autoupdate
 
+##@ Runner
+
+# The GitHub Actions runner on this machine (systemd user service); CI uses it when it is
+# online and idle, GitHub-hosted runners otherwise. See tools/runner/runner.sh.
+.PHONY: runner-install runner-start runner-stop runner-status runner-remove
+runner-install: ## Download, register (needs `gh` access to the repo) and start the self-hosted runner
+	tools/runner/runner.sh install
+
+runner-start: ## Start the runner service
+	tools/runner/runner.sh start
+
+runner-stop: ## Stop the runner: CI falls back to GitHub-hosted runners
+	tools/runner/runner.sh stop
+
+runner-status: ## Service state, and what GitHub sees of the runner
+	tools/runner/runner.sh status
+
+runner-remove: ## Stop, unregister and delete the runner
+	tools/runner/runner.sh remove
+
 ##@ Cleanup
 
 .PHONY: clean

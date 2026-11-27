@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+# A new push to the same ref supersedes the previous run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Every step is a make target, so CI runs exactly what a developer runs.
+jobs:
+  # GitHub has no "self-hosted, else hosted" runs-on, so a small hosted job decides: the
+  # runner on the maintainer's PC when it is online and idle, GitHub's own otherwise.
+  # Without the secret, or if the API call fails, it is GitHub's: CI never waits for a PC.
+  # RUNNER_STATUS_TOKEN: fine-grained PAT, this repository only, "Administration: read"
+  # (GITHUB_TOKEN cannot list runners). The README explains how to create it.
+  pick-runner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      runs-on: ${{ steps.pick.outputs.runs-on }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          runs_on='["ubuntu-latest"]'
+          if [ -n "$GH_TOKEN" ]; then
+            idle=$(gh api "repos/$REPO/actions/runners" --jq \
+              '[.runners[] | select(.status == "online" and .busy == false and ([.labels[].name] | index("avic-pc")))] | length' \
+              2>/dev/null || echo 0)
+            if [ "$idle" -gt 0 ]; then runs_on='["self-hosted","linux","x64","avic-pc"]'; fi
+          fi
+          echo "runs-on=$runs_on" >> "$GITHUB_OUTPUT"
+          echo "Running on: $runs_on" >> "$GITHUB_STEP_SUMMARY"
+
+  check:
+    needs: pick-runner
+    runs-on: ${{ fromJSON(needs.pick-runner.outputs.runs-on) }}
+    timeout-minutes: 30
+    steps:
+      # Full history: the PR checks look at origin/<base>..HEAD.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # GitHub-hosted runners start cold, so the image layers come from the Actions cache.
+      # The PC keeps its own Docker layer cache, and `make dev-image` is enough there.
+      - name: Build the development image (cached layers)
+        if: runner.environment == 'github-hosted'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build the development image (cached layers)
+        if: runner.environment == 'github-hosted'
+        uses: docker/build-push-action@v6
+        with:
+          context: docker
+          file: docker/Dockerfile.dev
+          tags: robotcov-dev
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build the development image
+        if: runner.environment != 'github-hosted'
+        run: make dev-image
+
+      # The prek hooks on the PR's files, and every commit subject in it
+      # against Conventional Commits.
+      - name: Hooks and commit subjects
+        if: github.event_name == 'pull_request'
+        run: make pre-commit-pr-run commit-check FROM_REF=origin/${{ github.base_ref }} IMAGE_BUILD=
+
+      - name: Gate (lint, unit tests, example under robotcov, pabot, coverage thresholds)
+        run: make check IMAGE_BUILD=
+
+      - name: Coverage reports
+        if: always()
+        run: |
+          make -s coverage IMAGE_BUILD= > coverage.log || true
+          { echo '### Coverage of the example suite'; echo '```'; cat coverage.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage
+          if-no-files-found: ignore
+          path: |
+            htmlcov-robot/
+            htmlcov-robot-python/
+            robotcov.xml
+            robotcov.json
+            coverage-robot.xml
+            results/
