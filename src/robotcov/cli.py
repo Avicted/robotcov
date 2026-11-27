@@ -31,6 +31,12 @@ def _parser() -> argparse.ArgumentParser:
         default=f"{sys.executable} -m robot",
         help="the command to run, e.g. 'pabot --processes 4' (default: python -m robot)",
     )
+    run.add_argument(
+        "--python",
+        action="store_true",
+        help="run under coverage.py (--branch --parallel-mode) to measure the Python libraries; "
+        "then: coverage combine && coverage report",
+    )
     run.add_argument("robot_args", nargs=argparse.REMAINDER)
 
     comb = sub.add_parser("combine", help="merge data files, from other directories too")
@@ -53,8 +59,17 @@ def _run(args: argparse.Namespace, data_dir: Path) -> int:
         for old in data_dir.glob("data.*.json"):
             old.unlink()
     env = {**os.environ, "ROBOTCOV_DIR": str(data_dir.resolve())}
-    cmd = [*args.runner.split(), "--listener", "robotcov.Listener", *robot_args]
-    return subprocess.call(cmd, env=env)
+    runner = args.runner.split()
+    if args.python:
+        if runner[1:2] != ["-m"]:
+            print(
+                "robotcov: --python needs a runner of the form '<python> -m <module>'",
+                file=sys.stderr,
+            )
+            return 1
+        coverage = ["-m", "coverage", "run", "--parallel-mode", "--branch"]
+        runner = [runner[0], *coverage, "-m", *runner[2:]]
+    return subprocess.call([*runner, "--listener", "robotcov.Listener", *robot_args], env=env)
 
 
 def _combine(args: argparse.Namespace, data_dir: Path) -> int:

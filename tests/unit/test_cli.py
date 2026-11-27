@@ -60,3 +60,17 @@ def test_unknown_config_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     (tmp_path / "pyproject.toml").write_text("[tool.robotcov]\nbogus = 1\n")
     monkeypatch.chdir(tmp_path)
     assert main(["report"]) == 1
+
+
+def test_python_wraps_the_runner_in_coverage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[list[str]] = []
+    monkeypatch.setattr("subprocess.call", lambda cmd, env: calls.append(cmd) or 0)
+    d = ["--data-dir", str(tmp_path)]
+    assert main([*d, "run", "--python", "--runner", "py -m pabot.pabot -p 2", "--", "tests"]) == 0
+    assert calls[0] == [
+        *["py", "-m", "coverage", "run", "--parallel-mode", "--branch"],
+        *["-m", "pabot.pabot", "-p", "2", "--listener", "robotcov.Listener", "tests"],
+    ]
+    assert main([*d, "run", "--python", "--runner", "pabot", "--", "tests"]) == 1
