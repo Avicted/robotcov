@@ -1,61 +1,102 @@
 # robotcov
 
-Test coverage for **Robot Framework keywords**. coverage.py measures the Python behind your
-tests; `robotcov` measures the `.robot` and `.resource` files: which keywords were called,
-which lines ran, which branches were taken.
+Coverage for [Robot Framework](https://robotframework.org) keywords. coverage.py measures the
+Python behind your tests; robotcov measures the `.robot` and `.resource` files: which keywords
+were called, which lines ran, which branches were taken.
 
 ```
-$ make coverage
+$ robotcov report
 Name                                   Kw  Miss  Lines  Miss  Arcs  Miss  Cover  Missing
----------------------------------------------------------------------------------------------
+-------------------------------------------------------------------------------------------------------------
 example/resources/calculator.resource   4     1     11     2     4     2    73%  17, 34; 16->if, 27->for-skip
 example/tests/calculator.robot          0     0      0     0     0     0   100%
----------------------------------------------------------------------------------------------
+-------------------------------------------------------------------------------------------------------------
 TOTAL                                   4     1     11     2     4     2    73%
 
 Keywords never called:
   example/resources/calculator.resource:32  Never Called
 ```
 
+## Install
+
+Robot Framework 7.0+ and Python 3.11+. Pre-release: nothing is tagged or on PyPI yet, so install
+from GitHub.
+
+```sh
+uv add --dev git+https://github.com/Avicted/robotcov
+# or: pip install git+https://github.com/Avicted/robotcov
+```
+
+## Quickstart
+
+```sh
+robotcov run -- tests/      # runs robot with the listener; data goes to .robotcov/
+robotcov report             # terminal table
+```
+
+Everything after `--` is passed to `robot` unchanged. To use the listener without the wrapper:
+`robot --listener robotcov.Listener tests/` (data goes to `$ROBOTCOV_DIR`, default `.robotcov/`).
+
+Other report formats, and a gate for CI:
+
+```sh
+robotcov report --format html --format xml --format json --fail-under 80
+```
+
+| Format | Written to | Use |
+|---|---|---|
+| `term` | stdout | default |
+| `html` | `htmlcov-robot/` | browse per file |
+| `xml` | `robotcov.xml` (Cobertura) | GitHub, Codecov and IDEs read it next to coverage.py's |
+| `json` | `robotcov.json` | scripts |
+
+`--fail-under N` exits with status 2 when the total is below N%.
+
 ## What is measured
 
-| | Robot files (`robotcov`) | Python libraries (coverage.py) |
-|---|---|---|
-| Keywords | user keywords called or not | (lines tell you) |
-| Lines | executable statements: keyword calls, `VAR`, `RETURN`, `BREAK`, `CONTINUE`, `[Teardown]`, and the `IF`, `FOR`, `WHILE`, `TRY`, `GROUP` headers | `--branch` |
-| Branches | `IF`/`ELSE IF`/`ELSE` (and the implicit else), `TRY`'s `EXCEPT`/`ELSE`/`FINALLY`, `FOR`/`WHILE` entered or skipped | `--branch` |
+| | Counted |
+|---|---|
+| Keywords | user keywords called or not |
+| Lines | executable statements: keyword calls, `VAR`, `RETURN`, `BREAK`, `CONTINUE`, `[Teardown]`, and the `IF`, `FOR`, `WHILE`, `TRY`, `GROUP` headers |
+| Branches | `IF`/`ELSE IF`/`ELSE` (and the implicit else), `TRY`'s `EXCEPT`/`ELSE`/`FINALLY`, `FOR`/`WHILE` entered or skipped |
 
 The total is `(lines hit + branch outcomes hit) / (lines + branch outcomes)`, like coverage.py
 with branches on. Files under `source` that no test loads count as 0%.
 
-What a run did not execute is not counted: untaken branches, the rest of a failed keyword,
-and anything in a `--dryrun` (which records nothing).
+Only what a run executed gets credit: untaken branches, the rest of a failed keyword and
+anything in a `--dryrun` (which records nothing) are not counted as hit.
 
-## Use
+## Reading the report
 
-```sh
-uv add --dev git+https://github.com/<owner>/robotcov   # not on PyPI; Robot Framework 7+, Python 3.11+
-robotcov run -- tests/          # robot, with the listener; data goes to .robotcov/
-robotcov report                 # terminal table
-robotcov report --format html --format xml --format json --fail-under 80
-```
+| Column | Meaning |
+|---|---|
+| `Kw`, `Miss` | user keywords defined in the file, and how many were never called |
+| `Lines`, `Miss` | executable statements, and how many never ran |
+| `Arcs`, `Miss` | branch outcomes, and how many never happened |
+| `Cover` | `(lines hit + arcs hit) / (lines + arcs)` |
+| `Missing` | the misses: line numbers (`17, 34`, ranges as `20-24`), then `;`, then branch outcomes as `line->outcome` |
 
-HTML goes to `htmlcov-robot/`, Cobertura XML to `robotcov.xml` (so GitHub, Codecov and IDEs read
-it next to coverage.py's), JSON to `robotcov.json`.
+In the example above, `calculator.resource` has two missed lines and two missed outcomes:
 
-Robot's own options go after `--`. To use the listener without the wrapper:
-`robot --listener robotcov.Listener tests/` (data goes to `$ROBOTCOV_DIR` or `.robotcov/`).
+* `17`: the `RETURN undefined` inside `IF ${b} == 0` never ran, and `16->if` says why: no test
+  took that branch (no test divides by zero).
+* `27->for-skip`: the `FOR` at line 27 was never skipped, because no test passed an empty list.
+* `34`: the body of `Never Called`, which the last block lists as a keyword nobody called.
 
-**Python libraries too:** `robotcov run --python -- tests/` runs Robot under
-`coverage run --branch --parallel-mode`; afterwards `coverage combine && coverage report` as usual.
-Configure what coverage.py measures in your coverage config (`source = ...`).
+Outcomes: `if`, `else-if`, `else`, and `else-implicit` (the `IF` ran no branch, when it has no
+`ELSE`); `for-body` and `for-skip`, `while-body` and `while-skip`; `except`, `else` and `finally`
+for `TRY`.
 
-**Parallel runs (pabot):**
-`robotcov run --runner "python -m pabot.pabot --processes 4" -- tests/`. Every process writes its
-own data file; `report` merges them (`robotcov combine` merges them into one file, and can add
-data files from other directories, such as other CI shards).
+## How it works
 
-### Configuration: `[tool.robotcov]` in `pyproject.toml`
+robotcov builds a static model of each `.robot` and `.resource` file (every keyword, line and
+branch outcome that could run). A Robot Framework listener records what did run, into one data
+file per process. The report is the model with the data laid over it, so a file no test loads
+shows up at 0% instead of not at all.
+
+## Configuration
+
+`[tool.robotcov]` in `pyproject.toml`:
 
 ```toml
 [tool.robotcov]
@@ -65,7 +106,11 @@ include_test_files = false            # true: measure test case bodies too, not 
 fail_under = 80
 ```
 
-### Leaving things out
+`report` also takes `--source`, `--include-tests` and `--fail-under`, and the output paths
+`--html-dir`, `--xml-file` and `--json-file`. `--data-dir` (before the subcommand) moves the
+data directory.
+
+## Excluding code
 
 A comment `# robotcov: ignore` on a statement leaves it out. On a block header (`IF`, `FOR`, ...)
 or a keyword name it leaves out everything inside.
@@ -75,10 +120,29 @@ Debug Dump
     [Documentation]    Only used by hand.    # robotcov: ignore
 ```
 
+## Python libraries too
+
+```sh
+robotcov run --python -- tests/
+coverage combine && coverage report
+```
+
+`--python` runs Robot under `coverage run --branch --parallel-mode`. What coverage.py measures
+is set in your coverage config (`source = ...`).
+
+## Parallel runs and CI shards
+
+```sh
+robotcov run --runner "python -m pabot.pabot --processes 4" -- tests/
+```
+
+Every process writes its own data file and `report` merges them. `robotcov combine` merges them
+into one file, and `robotcov combine other-dir/ ...` adds data files from other directories, such
+as the shards of a CI matrix.
+
 ## Supported versions
 
-Robot Framework 7.0 or newer, Python 3.11 or newer. These pairs pass the unit tests in CI and in
-`make test-matrix`; nothing outside them is claimed.
+These Robot Framework x Python pairs pass the unit tests in CI; nothing outside them is claimed.
 
 | Robot Framework | Python |
 |---|---|
@@ -97,78 +161,13 @@ Robot Framework 7.0 or newer, Python 3.11 or newer. These pairs pass the unit te
 * Template tests and `[Template]` bodies are not analysed.
 * The line a statement runs on is its first line; `...` continuation lines are not statements.
 
-## Development
+## Contributing
 
-Everything runs in a Docker image (`docker/Dockerfile.dev`), so the machine needs only `make`
-and `docker`. `make` lists the targets.
-
-```sh
-make hooks         # once per clone: prek hooks in Docker on commit, commit message and push
-make               # the menu
-```
-
-| I want to... | Run | Takes |
-|---|---|---|
-| check my change while developing | `make test` | seconds |
-| run only the unit tests | `make test-unit` | seconds |
-| run the example suite and its coverage gates | `make test-example` | seconds |
-| see the coverage reports (HTML, XML, JSON) | `make coverage` | seconds |
-| check that pabot gives the same coverage as a serial run | `make test-parallel` | ~half a minute |
-| test one Robot x Python pair | `make test-cell RF=7.2.2 PY=3.13` | seconds |
-| test every supported Robot x Python pair | `make test-matrix` | a few minutes, downloads Pythons |
-| run every test | `make test-all` | a few minutes |
-| run what CI runs (lint, tests, build, audits) | `make check` | a few minutes |
-
-**Devcontainer:** "Reopen in Container" in VS Code builds the same image (`.devcontainer/`),
-installs the locked environment, and puts `robot`, `robocop`, `pabot`, `ruff` and `mypy` on the
-PATH, with the RobotCode extension for editing `.robot` files.
-
-`example/` is both the demo and the test bed. It has an unused keyword, an untaken branch and an
-unused Python function on purpose, so every report has something to show; `make test-parallel`
-checks that a pabot run's combined coverage equals the serial run's.
-
-### Security and supply chain
-
-`make check` (and CI) includes `make audit`: `pip-audit` over the locked dependencies, whose
-hashes `uv sync --frozen` verifies, and a Trivy scan of the image. Actions are pinned by commit
-SHA, images by digest, and Dependabot proposes updates weekly. `make sbom` writes a CycloneDX
-SBOM. Vulnerability reporting and the self-hosted runner's remaining risk are in
-[SECURITY.md](SECURITY.md).
-
-### CI and the self-hosted runner
-
-`.github/workflows/ci.yml` runs `make check`. A small hosted job (`pick-runner`) chooses where:
-the runner on the maintainer's PC when it is online and idle, GitHub's `ubuntu-latest`
-otherwise. Stopping the PC never blocks CI; it only costs hosted minutes.
-
-The PC is used only for pushes to `master` and pull requests from this repository's own branches,
-never forks or Dependabot (`tools/runner/pick.sh`, tested by `pick_test.sh`). That is **only safe
-for a private repository**: a pull request can edit the workflow itself, so see
-[SECURITY.md](SECURITY.md) before using it anywhere else.
-
-One-time setup:
-
-1. `make runner-install`: downloads the pinned runner (checksum-verified), registers it with the
-   label `avic-pc` and starts it as a systemd *user* service. Run `loginctl enable-linger $USER`
-   once so it keeps running when you are logged out. Your user must reach the Docker daemon.
-2. Create a fine-grained personal access token limited to this repository with
-   **Administration: read**, and save it as the Actions secret `RUNNER_STATUS_TOKEN`:
-   `gh secret set RUNNER_STATUS_TOKEN`. (`GITHUB_TOKEN` cannot list runners. Without the secret,
-   CI always uses GitHub-hosted runners.)
-
-`make runner-status`, `runner-stop`, `runner-start` and `runner-remove` do what they say.
-
-## Status
-
-Pre-release: nothing is tagged or published. GitHub does not offer branch protection on a private
-repository on the Free plan, so the pre-push hook (`make check`) is the gate on `master`.
+See [CONTRIBUTING.md](https://github.com/Avicted/robotcov/blob/master/CONTRIBUTING.md).
+Report vulnerabilities as described in
+[SECURITY.md](https://github.com/Avicted/robotcov/blob/master/SECURITY.md).
 
 ## License
 
-Copyright 2026 Victor Anderssén. GNU General Public License v3.0 or later, see
-[LICENSE](LICENSE).
-
-If you distribute robotcov, modified or not, you must keep its copyright notices and the license
-text, and any modified version you distribute must be licensed under the GPL too, with its source
-available. Running robotcov, or using it inside your own organisation without distributing it,
-asks nothing of you. Using robotcov to measure your tests does not make your tests GPL.
+GPL-3.0-or-later, see [LICENSE](https://github.com/Avicted/robotcov/blob/master/LICENSE). Using robotcov to measure your tests does not make
+your tests GPL.

@@ -1,7 +1,7 @@
 # Working on robotcov
 
 These rules apply to everyone who changes this repository, people and AI agents alike.
-What the tool does and how to use it: [README.md](README.md).
+What the tool does and how to use it: [README.md](README.md). Targets and CI setup: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Principles
 

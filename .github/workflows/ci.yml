@@ -22,7 +22,7 @@ jobs:
   # GitHub has no "self-hosted, else hosted" runs-on, so a small hosted job decides. The rules
   # (trusted triggers only, online and idle, else hosted) are in tools/runner/pick.sh, and
   # tested by tools/runner/pick_test.sh. RUNNER_STATUS_TOKEN: fine-grained PAT, this repository
-  # only, "Administration: read" (GITHUB_TOKEN cannot list runners); the README explains it.
+  # only, "Administration: read" (GITHUB_TOKEN cannot list runners); CONTRIBUTING.md explains it.
   pick-runner:
     runs-on: ubuntu-latest
     timeout-minutes: 2
