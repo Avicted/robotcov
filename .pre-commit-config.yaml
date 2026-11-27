@@ -56,6 +56,8 @@ repos:
         entry: robocop check
         language: system
         files: \.(robot|resource)$
+        # Fixtures are minimal on purpose, and the tests assert their line numbers.
+        exclude: ^tests/fixtures/
 
       - id: shellcheck
         name: shellcheck

@@ -1,0 +1,74 @@
+import io
+from pathlib import Path
+
+import pytest
+import robot
+
+from robotcov import Listener
+from robotcov.data import combine
+
+FIXTURES = Path(__file__).parent.parent / "fixtures"
+
+
+def run(suite: Path, out: Path, **options: object) -> int:
+    return robot.run(
+        suite,
+        listener=Listener(str(out)),
+        output=None,
+        log=None,
+        report=None,
+        stdout=io.StringIO(),
+        **options,
+    )
+
+
+def rel(by_source: dict[str, set], base: Path) -> dict[str, set]:
+    return {str(Path(s).relative_to(base)): v for s, v in by_source.items()}
+
+
+def test_flow_fixture(tmp_path: Path) -> None:
+    flow = FIXTURES / "flow"
+    assert run(flow / "suite.robot", tmp_path) == 0
+    data = combine(tmp_path)
+
+    # Used (2) and Fails Early (34) were called; Unused (31) was not.
+    assert rel(data.keywords, flow) == {"flow.resource": {2, 34}}
+    lines = rel(data.lines, flow)["flow.resource"]
+    # Not run: the ELSE IF/ELSE bodies (7, 9), the body of the empty FOR (13), the TRY's ELSE
+    # (23), the line after a failure (36), the unused keyword (32); 28 continues line 27.
+    assert lines == {3, 4, 5, 11, 12, 15, 16, 18, 19, 21, 25, 27, 29, 35}
+    assert rel(data.arcs, flow)["flow.resource"] == {
+        (4, "if"),  # IF ${TRUE} taken
+        (11, "else-implicit"),  # inline IF without ELSE, condition false
+        (12, "for-skip"),  # FOR over an empty list
+        (15, "for-body"),
+        (20, "except"),
+        (24, "finally"),
+    }
+
+
+def test_test_files_are_recorded_too(tmp_path: Path) -> None:
+    flow = FIXTURES / "flow"
+    run(flow / "suite.robot", tmp_path)
+    # Filtering to the files a project cares about is the report's job.
+    assert rel(combine(tmp_path).lines, flow)["suite.robot"] == {7, 10}
+
+
+def test_dry_run_records_nothing(tmp_path: Path) -> None:
+    run(FIXTURES / "flow" / "suite.robot", tmp_path, dryrun=True)
+    assert not list(tmp_path.glob("data.*.json"))
+
+
+def test_each_run_writes_its_own_file_and_combine_merges(tmp_path: Path) -> None:
+    flow = FIXTURES / "flow"
+    run(flow / "suite.robot", tmp_path / "d", test=["Failing Keyword"])
+    run(flow / "suite.robot", tmp_path / "d", test=["Normal"])
+    assert len(list((tmp_path / "d").glob("data.*.json"))) == 2
+    assert rel(combine(tmp_path / "d").keywords, flow) == {"flow.resource": {2, 34}}
+
+
+@pytest.mark.parametrize("test, expected", [("Normal", {2}), ("Failing Keyword", {34})])
+def test_only_the_keywords_of_the_selected_test(tmp_path: Path, test: str, expected: set) -> None:
+    flow = FIXTURES / "flow"
+    run(flow / "suite.robot", tmp_path, test=[test])
+    assert rel(combine(tmp_path).keywords, flow) == {"flow.resource": expected}
