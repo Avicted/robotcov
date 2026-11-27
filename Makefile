@@ -71,25 +71,35 @@ hooks: $(NEED_IMAGE) ## Run the prek hooks in Docker on every commit, commit mes
 unhook: ## Remove the git hooks
 	git config --unset core.hooksPath || true
 
-##@ Test
+##@ Test (start with `make test`; `make check` is the CI gate; `make test-all` is everything)
 
 # The example suite (example/) is robotcov's own test bed: its Robot files are measured by
 # robotcov and its Python library by coverage.py (example/coveragerc), in one run.
 ROBOT_COV := env COVERAGE_RCFILE=example/coveragerc robotcov
 
 .PHONY: test
-test: sync ## Unit tests of robotcov itself (pytest under coverage.py)
+test: test-unit test-example ## FAST, run while developing: unit tests, then the example suite with its coverage gates
+
+.PHONY: test-unit
+test-unit: sync ## Unit tests of robotcov (pytest under coverage.py, fails below 90%) and the runner-selection test
 	$(IN_IMAGE) coverage run -m pytest -q
 	$(IN_IMAGE) coverage report
 	$(IN_IMAGE) tools/runner/pick_test.sh
 
-.PHONY: test-robot
-test-robot: sync ## Run the example suite under robotcov --python (Robot and Python data in one run)
+# The run itself, no verdict: the data that test-example, test-parallel and coverage read.
+.PHONY: example-run
+example-run: sync
 	$(IN_IMAGE) $(ROBOT_COV) run --python -- --outputdir results --quiet example/tests
+
+.PHONY: test-example
+test-example: example-run ## The example suite under robotcov --python; fails below fail_under (Robot 70%, Python 65%)
+	$(IN_IMAGE) robotcov report
+	$(IN_IMAGE) sh -c 'export COVERAGE_RCFILE=example/coveragerc; \
+		coverage combine --quiet && coverage report >/dev/null'
 
 # Same suite on two pabot processes; the combined Robot coverage must equal the serial run's.
 .PHONY: test-parallel
-test-parallel: test-robot ## Run the example under pabot and check its combined coverage equals the serial run's
+test-parallel: example-run ## SLOWER: the example under pabot; its combined coverage must equal the serial run's
 	$(IN_IMAGE) sh -c '\
 		robotcov --data-dir .robotcov-parallel run --runner "python -m pabot.pabot --processes 2 --no-pabotlib" \
 			-- --outputdir results-parallel --quiet example/tests >/dev/null && \
@@ -106,36 +116,33 @@ MATRIX := 7.0.1:3.11 7.0.1:3.14 7.1.1:3.13 7.2.2:3.13 7.3.2:3.12 7.3.2:3.13 7.4.
 # One cell: make test-cell RF=7.2.2 PY=3.13. Isolated: the project and a pinned Robot in a
 # throwaway environment, so nothing of the locked dev environment leaks in.
 .PHONY: test-cell
-test-cell: $(NEED_IMAGE) ## Unit tests on one Robot x Python cell: make test-cell RF=7.2.2 PY=3.13
-	@test -n "$(RF)" -a -n "$(PY)" || { echo "test-cell: give RF= and PY="; exit 1; }
+test-cell: $(NEED_IMAGE) ## Unit tests on ONE Robot x Python pair: make test-cell RF=7.2.2 PY=3.13
+	@test -n "$(RF)" -a -n "$(PY)" || { echo "test-cell: give RF= and PY=, e.g. make test-cell RF=7.2.2 PY=3.13"; exit 1; }
 	$(IN_IMAGE) uv run --isolated --no-dev --python $(PY) --with robotframework==$(RF) --with pytest \
 		pytest -q -p no:cacheprovider
 
 .PHONY: test-matrix
-test-matrix: $(NEED_IMAGE) ## Unit tests on every Robot x Python cell of MATRIX
+test-matrix: $(NEED_IMAGE) ## SLOW (downloads Pythons): unit tests on every Robot x Python pair of MATRIX
 	@for cell in $(MATRIX); do \
 		echo "== Robot $${cell%%:*} / Python $${cell##*:}"; \
 		$(MAKE) --no-print-directory test-cell RF=$${cell%%:*} PY=$${cell##*:} IMAGE_BUILD= || exit 1; \
 	done
 
+.PHONY: test-all
+test-all: test test-parallel test-matrix ## EVERYTHING that tests: test, test-parallel, test-matrix (no lint, audits or build: see check)
+
 ##@ Coverage
 
 .PHONY: coverage
-coverage: test-robot ## Reports of the example run: terminal, HTML and XML for Robot (robotcov) and Python (coverage.py)
+coverage: example-run ## Reports of the example run: terminal, HTML, XML and JSON for Robot, HTML and XML for Python
 	$(IN_IMAGE) robotcov report --format term --format html --format xml --format json
 	$(IN_IMAGE) sh -c 'export COVERAGE_RCFILE=example/coveragerc; \
 		coverage combine --quiet && coverage report && coverage html --quiet && coverage xml --quiet'
 
-.PHONY: coverage-check
-coverage-check: test-robot ## Fail below fail_under: [tool.robotcov] (70) for Robot, example/coveragerc (65) for Python
-	$(IN_IMAGE) robotcov report
-	$(IN_IMAGE) sh -c 'export COVERAGE_RCFILE=example/coveragerc; \
-		coverage combine --quiet && coverage report >/dev/null'
-
-##@ CI
+##@ CI (the gate: lint, test, test-parallel, build, audit)
 
 .PHONY: check
-check: lint test test-parallel coverage-check build audit ## The whole gate: what CI and the pre-push hook run
+check: lint test test-parallel build audit ## The whole gate: what CI and the pre-push hook run
 
 ##@ Quality
 
@@ -235,7 +242,7 @@ clean: ## Remove caches and generated reports (keeps the image)
 
 .PHONY: help
 help: ## Show this menu
-	@awk 'BEGIN {FS = ":.*##"; printf "\n$(BOLD)robotcov$(RESET)\n"} \
+	@awk 'BEGIN {FS = ":.*##"; printf "\n$(BOLD)robotcov$(RESET)\n  Start here: $(CYAN)make test$(RESET) (fast) · $(CYAN)make check$(RESET) (the CI gate) · $(CYAN)make test-all$(RESET) (everything)\n"} \
 	      /^[a-zA-Z_.-]+:.*?##/ { printf "  $(CYAN)%-18s$(RESET) %s\n", $$1, $$2 } \
 	      /^##@/ { printf "\n$(YELLOW)$(BOLD)%s$(RESET)\n", substr($$0, 5) }' $(MAKEFILE_LIST)
 	@printf "\n"

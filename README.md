@@ -104,9 +104,20 @@ and `docker`. `make` lists the targets.
 
 ```sh
 make hooks         # once per clone: prek hooks in Docker on commit, commit message and push
-make check         # what CI runs: lint, unit tests, the example under robotcov, pabot, thresholds
-make coverage      # reports of the example suite: Robot (robotcov) and Python (coverage.py)
+make               # the menu
 ```
+
+| I want to... | Run | Takes |
+|---|---|---|
+| check my change while developing | `make test` | seconds |
+| run only the unit tests | `make test-unit` | seconds |
+| run the example suite and its coverage gates | `make test-example` | seconds |
+| see the coverage reports (HTML, XML, JSON) | `make coverage` | seconds |
+| check that pabot gives the same coverage as a serial run | `make test-parallel` | ~half a minute |
+| test one Robot x Python pair | `make test-cell RF=7.2.2 PY=3.13` | seconds |
+| test every supported Robot x Python pair | `make test-matrix` | a few minutes, downloads Pythons |
+| run every test | `make test-all` | a few minutes |
+| run what CI runs (lint, tests, build, audits) | `make check` | a few minutes |
 
 **Devcontainer:** "Reopen in Container" in VS Code builds the same image (`.devcontainer/`),
 installs the locked environment, and puts `robot`, `robocop`, `pabot`, `ruff` and `mypy` on the
