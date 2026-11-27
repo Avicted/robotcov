@@ -27,3 +27,4 @@ report.html
 results/
 results-parallel/
 .robotcov-parallel/
+sbom.cdx.json

@@ -134,7 +134,7 @@ coverage-check: test-robot ## Fail below fail_under: [tool.robotcov] (70) for Ro
 ##@ CI
 
 .PHONY: check
-check: lint test test-parallel coverage-check ## The whole gate: what CI and the pre-push hook run
+check: lint test test-parallel coverage-check audit ## The whole gate: what CI and the pre-push hook run
 
 ##@ Quality
 
@@ -188,6 +188,32 @@ runner-status: ## Service state, and what GitHub sees of the runner
 
 runner-remove: ## Stop, unregister and delete the runner
 	tools/runner/runner.sh remove
+
+##@ Security
+
+# Pinned by digest, like everything that judges the code. Needs the docker socket, so these
+# run from the host, not inside the image.
+TRIVY       := aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+TRIVY_CACHE := $(CURDIR)/$(CACHE)/trivy
+TRIVY_RUN    = mkdir -p "$(TRIVY_CACHE)" && docker run --rm \
+	--user "$$(id -u):$$(id -g)" --group-add "$$(stat -c %g /var/run/docker.sock)" \
+	-v /var/run/docker.sock:/var/run/docker.sock -v "$(TRIVY_CACHE):/cache" \
+	-v "$(CURDIR):/work" -w /work $(TRIVY) --cache-dir /cache
+
+.PHONY: audit-deps
+audit-deps: sync ## Known vulnerabilities in the locked Python dependencies (pip-audit, hashes from uv.lock)
+	$(IN_IMAGE) sh -c 'uv export --frozen --no-emit-project --quiet | pip-audit --strict --no-deps --disable-pip -r /dev/stdin'
+
+.PHONY: audit-image
+audit-image: dev-image ## HIGH/CRITICAL fixable vulnerabilities in the dev image (Trivy)
+	$(TRIVY_RUN) image --quiet --severity HIGH,CRITICAL --ignore-unfixed --ignorefile .trivyignore.yaml --exit-code 1 $(DEV_IMAGE)
+
+.PHONY: audit
+audit: audit-deps audit-image ## Both audits
+
+.PHONY: sbom
+sbom: dev-image ## CycloneDX SBOM of the dev image into sbom.cdx.json
+	$(TRIVY_RUN) image --quiet --format cyclonedx --output sbom.cdx.json $(DEV_IMAGE)
 
 ##@ Cleanup
 
