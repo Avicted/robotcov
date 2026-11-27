@@ -1,0 +1,143 @@
+from pathlib import Path
+from textwrap import dedent
+
+from robotcov.model import KeywordInfo, analyze_file, find_robot_files
+
+
+def model(tmp_path: Path, text: str, name: str = "k.resource", include_tests: bool = False):
+    path = tmp_path / name
+    path.write_text(dedent(text).lstrip("\n"))
+    return analyze_file(path, include_tests)
+
+
+def test_keywords_and_plain_statements(tmp_path: Path) -> None:
+    m = model(
+        tmp_path,
+        """
+        *** Keywords ***
+        One
+            [Documentation]    not executable
+            [Arguments]    ${x}
+            Log    ${x}
+            ${v} =    Set Variable
+            ...    1
+            RETURN    ${v}
+
+        Two
+            VAR    ${y}    1
+            [Teardown]    Log    bye
+        """,
+    )
+    assert m.keywords == [KeywordInfo("One", 2), KeywordInfo("Two", 10)]
+    # the continuation line (7) is part of the statement that starts on line 6
+    assert m.lines == {5, 6, 8, 11, 12}
+    assert m.arcs == set()
+
+
+def test_if_else_chain_and_implicit_else(tmp_path: Path) -> None:
+    m = model(
+        tmp_path,
+        """
+        *** Keywords ***
+        K
+            IF    ${a}
+                Log    a
+            ELSE IF    ${b}
+                Log    b
+            ELSE
+                Log    c
+            END
+            IF    ${a}
+                Log    only
+            END
+            IF    ${a}    Log    inline
+        """,
+    )
+    # ELSE IF and ELSE headers are branch outcomes, not statements
+    assert m.lines == {3, 4, 6, 8, 10, 11, 13}
+    assert m.arcs == {
+        (3, "if"),
+        (5, "else-if"),
+        (7, "else"),
+        (10, "if"),
+        (10, "else-implicit"),
+        (13, "if"),
+        (13, "else-implicit"),
+    }
+
+
+def test_loops_try_and_group(tmp_path: Path) -> None:
+    m = model(
+        tmp_path,
+        """
+        *** Keywords ***
+        K
+            FOR    ${i}    IN    1    2
+                Log    ${i}
+            END
+            WHILE    ${x}    limit=3
+                Log    w
+            END
+            TRY
+                Fail    boom
+            EXCEPT    boom
+                Log    caught
+            ELSE
+                Log    fine
+            FINALLY
+                Log    done
+            END
+            GROUP    named
+                Log    in group
+            END
+        """,
+    )
+    assert m.lines == {3, 4, 6, 7, 9, 10, 12, 14, 16, 18, 19}
+    assert m.arcs == {
+        (3, "for-body"),
+        (3, "for-skip"),
+        (6, "while-body"),
+        (6, "while-skip"),
+        (11, "except"),
+        (13, "else"),
+        (15, "finally"),
+    }
+
+
+def test_ignore_marker(tmp_path: Path) -> None:
+    m = model(
+        tmp_path,
+        """
+        *** Keywords ***
+        Kept
+            Log    kept
+            Log    skipped    # robotcov: ignore
+            IF    ${a}    # robotcov: ignore
+                Log    nested
+            END
+
+        Skipped    # robotcov: ignore
+            Log    never counted
+        """,
+    )
+    assert m.keywords == [KeywordInfo("Kept", 2)]
+    assert m.lines == {3}
+    assert m.arcs == set()
+
+
+def test_test_bodies_only_when_asked(tmp_path: Path) -> None:
+    text = """
+        *** Test Cases ***
+        T
+            Log    in a test
+        """
+    assert model(tmp_path, text, "t.robot").lines == set()
+    assert model(tmp_path, text, "t.robot", include_tests=True).lines == {3}
+
+
+def test_find_robot_files(tmp_path: Path) -> None:
+    (tmp_path / "a").mkdir()
+    for name in ("a/x.robot", "a/y.resource", "a/z.py", "skip.robot"):
+        (tmp_path / name).write_text("")
+    found = {p.name for p in find_robot_files([tmp_path], omit=[str(tmp_path / "skip*")])}
+    assert found == {"x.robot", "y.resource"}

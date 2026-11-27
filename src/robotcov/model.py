@@ -1,0 +1,169 @@
+"""Static analysis: what a Robot file *could* execute.
+
+A run reports what did execute (see listener.py); the model says what exists, so a keyword
+that was never called, or an ELSE that was never taken, shows up as a miss.
+
+Measured per file:
+
+* keywords: user keywords, by the line of their name;
+* lines: executable statements (keyword calls, VAR, RETURN, BREAK, CONTINUE, [Teardown]) and
+  the headers of IF, FOR, WHILE, TRY and GROUP, by the first line of the statement;
+* arcs: the outcomes of a branch point, as ``(line, label)``.
+  IF: ``if``, ``else-if``, ``else`` and ``else-implicit`` (no branch taken, when there is no
+  ELSE); FOR and WHILE: ``for-body``/``for-skip`` and ``while-body``/``while-skip``;
+  TRY: ``except``, ``else`` and ``finally``.
+
+``# robotcov: ignore`` as a comment on a statement, block header or keyword name leaves it
+(and, for a block or keyword, everything in it) out of the model.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from robot.api import get_model, get_resource_model
+from robot.parsing.lexer.tokens import Token
+from robot.parsing.model import blocks, statements
+
+IGNORE_MARKER = "robotcov: ignore"
+ROBOT_SUFFIXES = (".robot", ".resource")
+
+Arc = tuple[int, str]
+
+_EXECUTABLE = (
+    statements.KeywordCall,
+    statements.Var,
+    statements.ReturnStatement,
+    statements.Break,
+    statements.Continue,
+    statements.Teardown,
+)
+
+
+@dataclass(frozen=True)
+class KeywordInfo:
+    name: str
+    lineno: int
+
+
+@dataclass
+class FileModel:
+    path: str
+    keywords: list[KeywordInfo] = field(default_factory=list)
+    lines: set[int] = field(default_factory=set)
+    arcs: set[Arc] = field(default_factory=set)
+
+
+def _ignored(node: statements.Statement) -> bool:
+    return any(t.type == Token.COMMENT and IGNORE_MARKER in t.value for t in node.tokens)
+
+
+class _Analyzer:
+    def __init__(self, path: str, include_tests: bool) -> None:
+        self.model = FileModel(path)
+        self.include_tests = include_tests
+
+    def file(self, node: blocks.File) -> FileModel:
+        for section in node.sections:
+            if isinstance(section, blocks.KeywordSection):
+                for kw in section.body:
+                    if isinstance(kw, blocks.Keyword):
+                        self._keyword(kw)
+            elif self.include_tests and isinstance(section, blocks.TestCaseSection):
+                for test in section.body:
+                    if isinstance(test, blocks.TestCase):
+                        self._body(test.body)
+        return self.model
+
+    def _keyword(self, node: blocks.Keyword) -> None:
+        if _ignored(node.header):
+            return
+        self.model.keywords.append(KeywordInfo(node.name, node.lineno))
+        self._body(node.body)
+
+    def _body(self, body: Iterable[object]) -> None:
+        for node in body:
+            if isinstance(node, blocks.If):
+                self._if(node)
+            elif isinstance(node, blocks.Try):
+                self._try(node)
+            elif isinstance(node, blocks.For):
+                self._loop(node, "for")
+            elif isinstance(node, blocks.While):
+                self._loop(node, "while")
+            elif isinstance(node, blocks.Group):
+                self._group(node)
+            elif isinstance(node, _EXECUTABLE) and not _ignored(node):
+                self.model.lines.add(node.lineno)
+
+    def _if(self, node: blocks.If) -> None:
+        if _ignored(node.header):
+            return
+        line = node.header.lineno
+        self.model.lines.add(line)
+        labels = {statements.ElseIfHeader: "else-if", statements.ElseHeader: "else"}
+        has_else = False
+        branch: blocks.If | None = node
+        while branch is not None:
+            label = labels.get(type(branch.header), "if")
+            has_else = has_else or label == "else"
+            self.model.arcs.add((branch.header.lineno, label))
+            self._body(branch.body)
+            branch = branch.orelse
+        if not has_else:
+            self.model.arcs.add((line, "else-implicit"))
+
+    def _try(self, node: blocks.Try) -> None:
+        if _ignored(node.header):
+            return
+        self.model.lines.add(node.header.lineno)
+        labels = {
+            statements.ExceptHeader: "except",
+            statements.ElseHeader: "else",
+            statements.FinallyHeader: "finally",
+        }
+        branch: blocks.Try | None = node
+        while branch is not None:
+            label = labels.get(type(branch.header))
+            if label is not None:
+                self.model.arcs.add((branch.header.lineno, label))
+            self._body(branch.body)
+            branch = branch.next
+
+    def _loop(self, node: blocks.For | blocks.While, kind: str) -> None:
+        if _ignored(node.header):
+            return
+        line = node.header.lineno
+        self.model.lines.add(line)
+        self.model.arcs.update({(line, f"{kind}-body"), (line, f"{kind}-skip")})
+        self._body(node.body)
+
+    def _group(self, node: blocks.Group) -> None:
+        if _ignored(node.header):
+            return
+        self.model.lines.add(node.header.lineno)
+        self._body(node.body)
+
+
+def analyze_file(path: Path, include_tests: bool = False) -> FileModel:
+    """The model of one .robot or .resource file. A file that does not parse is empty."""
+    parse = get_resource_model if path.suffix == ".resource" else get_model
+    return _Analyzer(str(path), include_tests).file(parse(path))
+
+
+def find_robot_files(roots: Sequence[Path], omit: Sequence[str] = ()) -> Iterator[Path]:
+    """Every .robot and .resource file under ``roots``, minus ``omit`` (glob patterns)."""
+    seen: set[Path] = set()
+    for root in roots:
+        candidates = [root] if root.is_file() else sorted(root.rglob("*"))
+        for p in candidates:
+            if p.suffix not in ROBOT_SUFFIXES or not p.is_file():
+                continue
+            p = p.resolve()
+            if p in seen or any(fnmatch.fnmatch(str(p), pat) for pat in omit):
+                continue
+            seen.add(p)
+            yield p
