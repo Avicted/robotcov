@@ -88,8 +88,10 @@ jobs:
           make -s coverage IMAGE_BUILD= > coverage.log || true
           { echo '### Coverage of the example suite'; echo '```'; cat coverage.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
+      # Not part of the verdict: the account's artifact storage quota can run out.
       - uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
           name: coverage
           if-no-files-found: ignore
