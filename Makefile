@@ -36,6 +36,9 @@ ALL_FILES := git ls-files -z -co --exclude-standard
 
 .DEFAULT_GOAL := help
 
+# The example targets share data directories (.robotcov, .coverage-robot*).
+.NOTPARALLEL:
+
 ##@ Setup
 
 # CI builds the image with a layer cache first and passes IMAGE_BUILD= to skip this.
@@ -70,15 +73,48 @@ unhook: ## Remove the git hooks
 
 ##@ Test
 
+# The example suite (example/) is robotcov's own test bed: its Robot files are measured by
+# robotcov and its Python library by coverage.py (example/coveragerc), in one run.
+ROBOT_COV := env COVERAGE_RCFILE=example/coveragerc robotcov
+
 .PHONY: test
 test: sync ## Unit tests of robotcov itself (pytest under coverage.py)
 	$(IN_IMAGE) coverage run -m pytest -q
 	$(IN_IMAGE) coverage report
 
+.PHONY: test-robot
+test-robot: sync ## Run the example suite under robotcov --python (Robot and Python data in one run)
+	$(IN_IMAGE) $(ROBOT_COV) run --python -- --outputdir results --quiet example/tests
+
+# Same suite on two pabot processes; the combined Robot coverage must equal the serial run's.
+.PHONY: test-parallel
+test-parallel: test-robot ## Run the example under pabot and check its combined coverage equals the serial run's
+	$(IN_IMAGE) sh -c '\
+		robotcov --data-dir .robotcov-parallel run --runner "python -m pabot.pabot --processes 2 --no-pabotlib" \
+			-- --outputdir results-parallel --quiet example/tests >/dev/null && \
+		robotcov --data-dir .robotcov-parallel combine && \
+		robotcov --data-dir .robotcov-parallel report --format json --json-file results-parallel/robotcov.json >/dev/null && \
+		robotcov --data-dir .robotcov report --format json --json-file results/robotcov.json >/dev/null && \
+		cmp results/robotcov.json results-parallel/robotcov.json && echo "parallel == serial"'
+
+##@ Coverage
+
+.PHONY: coverage
+coverage: test-robot ## Reports of the example run: terminal, HTML and XML for Robot (robotcov) and Python (coverage.py)
+	$(IN_IMAGE) robotcov report --format term --format html --format xml --format json
+	$(IN_IMAGE) sh -c 'export COVERAGE_RCFILE=example/coveragerc; \
+		coverage combine --quiet && coverage report && coverage html --quiet && coverage xml --quiet'
+
+.PHONY: coverage-check
+coverage-check: test-robot ## Fail below fail_under: [tool.robotcov] (70) for Robot, example/coveragerc (65) for Python
+	$(IN_IMAGE) robotcov report
+	$(IN_IMAGE) sh -c 'export COVERAGE_RCFILE=example/coveragerc; \
+		coverage combine --quiet && coverage report >/dev/null'
+
 ##@ CI
 
 .PHONY: check
-check: lint test ## The whole gate: what CI and the pre-push hook run
+check: lint test test-parallel coverage-check ## The whole gate: what CI and the pre-push hook run
 
 ##@ Quality
 
@@ -117,7 +153,9 @@ autoupdate: sync ## Bump the hook revisions in .pre-commit-config.yaml
 
 .PHONY: clean
 clean: ## Remove caches and generated reports (keeps the image)
-	rm -rf .mypy_cache .ruff_cache .pytest_cache .coverage .coverage.* htmlcov coverage.xml .robotcov dist
+	rm -rf .mypy_cache .ruff_cache .pytest_cache .coverage .coverage.* .coverage-robot* htmlcov htmlcov-robot \
+\t\thtmlcov-robot-python coverage.xml coverage-robot.xml robotcov.xml robotcov.json \
+\t\t.robotcov .robotcov-parallel results results-parallel dist
 
 ##@ Help
 

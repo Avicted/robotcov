@@ -1,0 +1,5 @@
+datasources:f72ad0c2a589d9ecd043d789c98a073667ba1584
+commandlineoptions:55e6953b00002ac9636f65c80f9a07161f61ff01
+suitesfrom:no-suites-from-option
+file:fe2f8a4bbc3718914f390ea1df65fec9d489d5bd
+--suite Tests.Calculator

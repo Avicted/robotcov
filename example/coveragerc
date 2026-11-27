@@ -1,0 +1,17 @@
+# coverage.py for the example's Python library; robotcov measures the Robot side.
+[run]
+source = example/libraries
+branch = true
+data_file = .coverage-robot
+# Also measure the processes that pabot starts.
+patch = subprocess
+
+[report]
+show_missing = true
+fail_under = 65
+
+[html]
+directory = htmlcov-robot-python
+
+[xml]
+output = coverage-robot.xml

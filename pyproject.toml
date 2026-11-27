@@ -51,3 +51,9 @@ files = ["src"]
 [[tool.mypy.overrides]]
 module = ["robot.*"]
 ignore_missing_imports = true
+
+# What `make test-robot` measures: the example's Robot files and, through example/coveragerc,
+# its Python library. Both are intentionally incomplete (an unused keyword, an untaken branch).
+[tool.robotcov]
+source = ["example"]
+fail_under = 70

@@ -14,8 +14,16 @@ dist/
 htmlcov/
 coverage.xml
 robotcov.xml
+# Python side of the example (example/coveragerc) and its reports
+.coverage-robot*
+htmlcov-robot-python/
+coverage-robot.xml
+htmlcov-robot/
+
 # Robot output
 output.xml
 log.html
 report.html
 results/
+results-parallel/
+.robotcov-parallel/
