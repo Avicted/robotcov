@@ -223,8 +223,12 @@ audit-deps: sync ## Known vulnerabilities in the locked Python dependencies (pip
 audit-image: dev-image ## HIGH/CRITICAL fixable vulnerabilities in the dev image (Trivy)
 	$(TRIVY_RUN) image --quiet --severity HIGH,CRITICAL --ignore-unfixed --ignorefile .trivyignore.yaml --exit-code 1 $(DEV_IMAGE)
 
+# The image scan needs the host's docker (Trivy reads the image from its socket), so inside the
+# image, which is where the pre-push hook runs `make check`, only the dependency audit runs.
+# CI and `make audit` on the host run both.
 .PHONY: audit
-audit: audit-deps audit-image ## Both audits
+audit: audit-deps $(if $(ROBOTCOV_IN_CONTAINER),,audit-image) ## Both audits (inside the image: only the dependency audit)
+	@$(if $(ROBOTCOV_IN_CONTAINER),echo "audit: image scan skipped inside the image; run 'make audit' on the host or see CI",true)
 
 .PHONY: sbom
 sbom: dev-image ## CycloneDX SBOM of the dev image into sbom.cdx.json
