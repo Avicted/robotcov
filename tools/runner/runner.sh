@@ -1,5 +1,6 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright 2026 Victor Anderssén
 # The GitHub Actions runner on this machine, as a systemd *user* service (no sudo).
 # CI (.github/workflows/ci.yml) prefers it when it is online and falls back to GitHub-hosted
 # runners when it is not, so stopping it is always safe.

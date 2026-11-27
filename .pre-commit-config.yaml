@@ -81,7 +81,7 @@ repos:
 
       - id: spdx-header
         name: SPDX license header
-        entry: 'SPDX-License-Identifier: Apache-2.0'
+        entry: 'SPDX-License-Identifier: GPL-3.0-or-later'
         language: pygrep
         args: [--negate]
         files: ^(src/robotcov/.*\.py|tools/.*\.sh)$

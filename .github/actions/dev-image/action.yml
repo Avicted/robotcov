@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-or-later
 # The development image, ready for `make ... IMAGE_BUILD=`.
 name: Development image
 description: GitHub-hosted runners start cold, so the layers come from the Actions cache; a self-hosted runner keeps its own Docker layer cache.

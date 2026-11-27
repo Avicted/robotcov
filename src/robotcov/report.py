@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright 2026 Victor Anderssén
 """Static model + run data = a report; and the terminal and JSON forms of it."""
 
 from __future__ import annotations

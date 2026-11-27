@@ -1,5 +1,6 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright 2026 Victor Anderssén
 # Tests tools/runner/pick.sh with a stub `gh`, over the triggers it must and must not trust.
 set -uo pipefail
 

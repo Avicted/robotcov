@@ -1,5 +1,6 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright 2026 Victor Anderssén
 # Chooses the `runs-on` of the CI jobs and prints it as JSON: the runner on the maintainer's PC
 # only for trusted triggers, only when it is online and idle; GitHub-hosted otherwise.
 #

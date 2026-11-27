@@ -1,5 +1,6 @@
 #!/bin/sh
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright 2026 Victor Anderssén
 # Runs the prek (pre-commit) hooks of one git stage inside the development image, so the
 # host needs only docker, or directly when already in a container (ROBOTCOV_IN_CONTAINER=1).
 # Installed by `make hooks` (core.hooksPath).

@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright 2026 Victor Anderssén
 """The Robot Framework listener that records what a run executed (listener API v3).
 
 Robot reports an item that did not run (an untaken IF branch, everything after a failure,

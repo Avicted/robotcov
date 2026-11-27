@@ -154,5 +154,10 @@ repository on the Free plan, so the pre-push hook (`make check`) is the gate on 
 
 ## License
 
-Apache License 2.0, see [LICENSE](LICENSE). If you redistribute robotcov, modified or not, you
-must keep the [LICENSE](LICENSE) and the [NOTICE](NOTICE) file (which names the author) with it.
+Copyright 2026 Victor Anderssén. GNU General Public License v3.0 or later, see
+[LICENSE](LICENSE).
+
+If you distribute robotcov, modified or not, you must keep its copyright notices and the license
+text, and any modified version you distribute must be licensed under the GPL too, with its source
+available. Running robotcov, or using it inside your own organisation without distributing it,
+asks nothing of you. Using robotcov to measure your tests does not make your tests GPL.

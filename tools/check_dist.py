@@ -1,12 +1,13 @@
-# SPDX-License-Identifier: Apache-2.0
-"""Fail unless the built wheel and sdist ship what a redistributor must keep."""
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright 2026 Victor Anderssén
+"""Fail unless the built wheel and sdist ship the license text a redistributor must keep."""
 
 import sys
 import tarfile
 import zipfile
 from pathlib import Path
 
-REQUIRED = ("LICENSE", "NOTICE")
+REQUIRED = ("LICENSE",)
 
 
 def main(dist: Path) -> int:
