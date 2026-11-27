@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """``[tool.robotcov]`` in pyproject.toml, and the command line over it."""
 
 from __future__ import annotations

@@ -101,7 +101,7 @@ test-parallel: test-robot ## Run the example under pabot and check its combined 
 # Robot x Python cells the unit tests must pass on: the oldest and newest Robot on the oldest
 # and newest Python, the releases in between on one Python. The supported range in
 # pyproject.toml and the README is whatever passes here.
-MATRIX := 7.0.1:3.11 7.0.1:3.14 7.1.1:3.13 7.2.2:3.13 7.3.2:3.13 7.4.2:3.13 7.5.1:3.11 7.5.1:3.14
+MATRIX := 7.0.1:3.11 7.0.1:3.14 7.1.1:3.13 7.2.2:3.13 7.3.2:3.12 7.3.2:3.13 7.4.2:3.13 7.5.1:3.11 7.5.1:3.14
 
 # One cell: make test-cell RF=7.2.2 PY=3.13. Isolated: the project and a pinned Robot in a
 # throwaway environment, so nothing of the locked dev environment leaks in.
@@ -135,7 +135,7 @@ coverage-check: test-robot ## Fail below fail_under: [tool.robotcov] (70) for Ro
 ##@ CI
 
 .PHONY: check
-check: lint test test-parallel coverage-check audit ## The whole gate: what CI and the pre-push hook run
+check: lint test test-parallel coverage-check build audit ## The whole gate: what CI and the pre-push hook run
 
 ##@ Quality
 
@@ -189,6 +189,13 @@ runner-status: ## Service state, and what GitHub sees of the runner
 
 runner-remove: ## Stop, unregister and delete the runner
 	tools/runner/runner.sh remove
+
+##@ Build
+
+.PHONY: build
+build: sync ## Build the wheel and sdist into dist/, and check what they ship (nothing is published)
+	$(IN_IMAGE) uv build --quiet --clear
+	$(IN_IMAGE) python tools/check_dist.py dist
 
 ##@ Security
 

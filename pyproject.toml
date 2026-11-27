@@ -4,7 +4,27 @@ version = "0.1.0"
 description = "Test coverage for Robot Framework keywords: keyword, line and branch coverage of .robot and .resource files."
 readme = "README.md"
 requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Victor Anderssén" }]
+keywords = ["robotframework", "coverage", "testing", "keywords"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: Robot Framework",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
+]
 dependencies = ["robotframework>=7.0"]
+
+[project.urls]
+Repository = "https://github.com/Avicted/robotcov"
+Changelog = "https://github.com/Avicted/robotcov/blob/master/CHANGELOG.md"
 
 [project.scripts]
 robotcov = "robotcov.cli:main"

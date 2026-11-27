@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """A static HTML report: an index and one page per file, no scripts."""
 
 from __future__ import annotations

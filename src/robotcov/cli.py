@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """The `robotcov` command: run, combine, report."""
 
 from __future__ import annotations
@@ -10,8 +11,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from robotcov import cobertura, config, htmlreport, report
-from robotcov.data import CoverageData, combine, write
+from robotcov import __version__, cobertura, config, htmlreport, report
+from robotcov.data import combine, write
 from robotcov.model import analyze_file, find_robot_files
 
 FORMATS = ("term", "html", "xml", "json")
@@ -21,6 +22,7 @@ def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="robotcov", description="Coverage for Robot Framework keywords."
     )
+    p.add_argument("--version", action="version", version=f"robotcov {__version__}")
     p.add_argument("--data-dir", help="where data files go (default .robotcov)")
     sub = p.add_subparsers(dest="command", required=True)
 
@@ -87,7 +89,14 @@ def _report(args: argparse.Namespace, cfg: config.Config, data_dir: Path) -> int
     sources = [Path(s) for s in (args.source or cfg.source)]
     include_tests = args.include_tests or cfg.include_test_files
     models = [analyze_file(p, include_tests) for p in find_robot_files(sources, cfg.omit)]
-    data = combine(data_dir) if data_dir.is_dir() else CoverageData()
+    if not any(data_dir.glob("data.*.json")):
+        print(
+            f"robotcov: no data files in {data_dir}: run `robotcov run` first, "
+            "or point --data-dir at the right place",
+            file=sys.stderr,
+        )
+        return 1
+    data = combine(data_dir)
     rep = report.build(models, data, base)
     formats = args.format or ["term"]
     if "term" in formats:

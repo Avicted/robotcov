@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """What a run executed, and how runs are merged.
 
 One data file per process (``data.<host>.<pid>.<n>.json``), so parallel runs (pabot) and

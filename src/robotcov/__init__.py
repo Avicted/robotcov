@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """robotcov: coverage for Robot Framework keywords."""
 
 from robotcov.listener import Listener

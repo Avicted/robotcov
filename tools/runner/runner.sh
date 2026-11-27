@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
 # The GitHub Actions runner on this machine, as a systemd *user* service (no sudo).
 # CI (.github/workflows/ci.yml) prefers it when it is online and falls back to GitHub-hosted
 # runners when it is not, so stopping it is always safe.

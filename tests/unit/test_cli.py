@@ -74,3 +74,17 @@ def test_python_wraps_the_runner_in_coverage(
         *["-m", "pabot.pabot", "-p", "2", "--listener", "robotcov.Listener", "tests"],
     ]
     assert main([*d, "run", "--python", "--runner", "pabot", "--", "tests"]) == 1
+
+
+def test_report_without_data_is_an_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["--data-dir", str(tmp_path / "nothing"), "report"]) == 1
+    assert "no data files" in capsys.readouterr().err
+
+
+def test_version(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as e:
+        main(["--version"])
+    assert e.value.code == 0
+    assert capsys.readouterr().out.startswith("robotcov ")

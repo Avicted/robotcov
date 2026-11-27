@@ -75,9 +75,22 @@ Debug Dump
     [Documentation]    Only used by hand.    # robotcov: ignore
 ```
 
+## Supported versions
+
+Robot Framework 7.0 or newer, Python 3.11 or newer. These pairs pass the unit tests in CI and in
+`make test-matrix`; nothing outside them is claimed.
+
+| Robot Framework | Python |
+|---|---|
+| 7.0.1 | 3.11, 3.14 |
+| 7.1.1, 7.2.2, 7.4.2 | 3.13 |
+| 7.3.2 | 3.12, 3.13 |
+| 7.5.1 | 3.11, 3.14 |
+
+`GROUP` blocks need Robot 7.2; on 7.0 and 7.1 no file can contain one.
+
 ## Known limits
 
-* Tested with Robot Framework 7.5.1. The listener needs the v3 `start_body_item` events (7.0+).
 * A keyword called through a string (`Run Keyword    ${name}`) counts as a line at the call site;
   the keyword it reaches is credited as called, and its own lines as run.
 * `IF a  K1  ELSE IF b  K2  ELSE IF c  K3` on one line counts its `ELSE IF` outcomes once.
@@ -103,14 +116,26 @@ PATH, with the RobotCode extension for editing `.robot` files.
 unused Python function on purpose, so every report has something to show; `make test-parallel`
 checks that a pabot run's combined coverage equals the serial run's.
 
+### Security and supply chain
+
+`make check` (and CI) includes `make audit`: `pip-audit` over the locked dependencies, whose
+hashes `uv sync --frozen` verifies, and a Trivy scan of the image. Actions are pinned by commit
+SHA, images by digest, and Dependabot proposes updates weekly. `make sbom` writes a CycloneDX
+SBOM. Vulnerability reporting and the self-hosted runner's remaining risk are in
+[SECURITY.md](SECURITY.md).
+
 ### CI and the self-hosted runner
 
 `.github/workflows/ci.yml` runs `make check`. A small hosted job (`pick-runner`) chooses where:
 the runner on the maintainer's PC when it is online and idle, GitHub's `ubuntu-latest`
 otherwise. Stopping the PC never blocks CI; it only costs hosted minutes.
 
-One-time setup, for the repository (private: a self-hosted runner runs the repository's code on
-your machine, so do not use this on a public repository with outside pull requests):
+The PC is used only for pushes to `master` and pull requests from this repository's own branches,
+never forks or Dependabot (`tools/runner/pick.sh`, tested by `pick_test.sh`). That is **only safe
+for a private repository**: a pull request can edit the workflow itself, so see
+[SECURITY.md](SECURITY.md) before using it anywhere else.
+
+One-time setup:
 
 1. `make runner-install`: downloads the pinned runner (checksum-verified), registers it with the
    label `avic-pc` and starts it as a systemd *user* service. Run `loginctl enable-linger $USER`
@@ -121,3 +146,13 @@ your machine, so do not use this on a public repository with outside pull reques
    CI always uses GitHub-hosted runners.)
 
 `make runner-status`, `runner-stop`, `runner-start` and `runner-remove` do what they say.
+
+## Status
+
+Pre-release: nothing is tagged or published. GitHub does not offer branch protection on a private
+repository on the Free plan, so the pre-push hook (`make check`) is the gate on `master`.
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE). If you redistribute robotcov, modified or not, you
+must keep the [LICENSE](LICENSE) and the [NOTICE](NOTICE) file (which names the author) with it.

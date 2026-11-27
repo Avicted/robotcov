@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Static model + run data = a report; and the terminal and JSON forms of it."""
 
 from __future__ import annotations

@@ -79,6 +79,13 @@ repos:
         files: ^Makefile$
         pass_filenames: false
 
+      - id: spdx-header
+        name: SPDX license header
+        entry: 'SPDX-License-Identifier: Apache-2.0'
+        language: pygrep
+        args: [--negate]
+        files: ^(src/robotcov/.*\.py|tools/.*\.sh)$
+
       - id: gitleaks
         name: gitleaks (staged)
         entry: gitleaks git --pre-commit --staged --redact --no-banner
