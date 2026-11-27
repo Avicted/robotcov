@@ -37,5 +37,7 @@ ENV ROBOTCOV_IN_CONTAINER=1 \
     PATH=/workspace/.cache/venv/bin:$PATH
 
 # `make` runs the container as --user <your uid>, which owns the repo but not this
-# image: hence the system-wide safe.directory.
-RUN git config --system --add safe.directory '*'
+# image: hence the system-wide safe.directory. The devcontainer runs as `dev` (uid fixed up
+# to yours by updateRemoteUserUID), so nothing it writes into the repo is root-owned.
+RUN useradd --create-home --uid 1000 --shell /bin/bash dev \
+    && git config --system --add safe.directory '*'

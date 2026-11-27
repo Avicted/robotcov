@@ -95,6 +95,10 @@ make check         # what CI runs: lint, unit tests, the example under robotcov,
 make coverage      # reports of the example suite: Robot (robotcov) and Python (coverage.py)
 ```
 
+**Devcontainer:** "Reopen in Container" in VS Code builds the same image (`.devcontainer/`),
+installs the locked environment, and puts `robot`, `robocop`, `pabot`, `ruff` and `mypy` on the
+PATH, with the RobotCode extension for editing `.robot` files.
+
 `example/` is both the demo and the test bed. It has an unused keyword, an untaken branch and an
 unused Python function on purpose, so every report has something to show; `make test-parallel`
 checks that a pabot run's combined coverage equals the serial run's.

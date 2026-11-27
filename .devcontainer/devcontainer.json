@@ -1,0 +1,34 @@
+{
+	// The same image the make targets and CI use (docker/Dockerfile.dev). Robot Framework,
+	// robocop, pabot, ruff and mypy are not baked into it: they come from uv.lock, installed
+	// into .cache/venv by postCreateCommand and first on PATH, so the versions are the locked
+	// ones everywhere.
+	"name": "robotcov",
+	"build": {
+		"dockerfile": "../docker/Dockerfile.dev",
+		"context": "../docker"
+	},
+	// The image's UV_PROJECT_ENVIRONMENT and PATH assume the repository at /workspace.
+	"workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+	"workspaceFolder": "/workspace",
+	"remoteUser": "dev",
+	"containerUser": "dev",
+	"updateRemoteUserUID": true,
+	"postCreateCommand": "uv sync --frozen && robot --version; robocop --version",
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				"d-biehl.robotcode",
+				"ms-python.python",
+				"charliermarsh.ruff",
+				"timonwong.shellcheck",
+				"editorconfig.editorconfig"
+			],
+			"settings": {
+				"python.defaultInterpreterPath": "/workspace/.cache/venv/bin/python",
+				"python.analysis.extraPaths": ["/workspace/src", "/workspace/example/libraries"],
+				"robotcode.robocop.enabled": true
+			}
+		}
+	}
+}
