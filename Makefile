@@ -81,6 +81,7 @@ ROBOT_COV := env COVERAGE_RCFILE=example/coveragerc robotcov
 test: sync ## Unit tests of robotcov itself (pytest under coverage.py)
 	$(IN_IMAGE) coverage run -m pytest -q
 	$(IN_IMAGE) coverage report
+	$(IN_IMAGE) tools/runner/pick_test.sh
 
 .PHONY: test-robot
 test-robot: sync ## Run the example suite under robotcov --python (Robot and Python data in one run)
