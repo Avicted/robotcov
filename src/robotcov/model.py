@@ -23,6 +23,7 @@ import fnmatch
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from robot.api import get_model, get_resource_model
 from robot.parsing.lexer.tokens import Token
@@ -32,6 +33,9 @@ IGNORE_MARKER = "robotcov: ignore"
 ROBOT_SUFFIXES = (".robot", ".resource")
 
 Arc = tuple[int, str]
+
+# GROUP exists from Robot 7.2; on older versions no file contains one.
+_GROUP = getattr(blocks, "Group", None)
 
 _EXECUTABLE = (
     statements.KeywordCall,
@@ -94,7 +98,7 @@ class _Analyzer:
                 self._loop(node, "for")
             elif isinstance(node, blocks.While):
                 self._loop(node, "while")
-            elif isinstance(node, blocks.Group):
+            elif _GROUP is not None and isinstance(node, _GROUP):
                 self._group(node)
             elif isinstance(node, _EXECUTABLE) and not _ignored(node):
                 self.model.lines.add(node.lineno)
@@ -141,7 +145,7 @@ class _Analyzer:
         self.model.arcs.update({(line, f"{kind}-body"), (line, f"{kind}-skip")})
         self._body(node.body)
 
-    def _group(self, node: blocks.Group) -> None:
+    def _group(self, node: Any) -> None:
         if _ignored(node.header):
             return
         self.model.lines.add(node.header.lineno)

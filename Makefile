@@ -97,6 +97,26 @@ test-parallel: test-robot ## Run the example under pabot and check its combined 
 		robotcov --data-dir .robotcov report --format json --json-file results/robotcov.json >/dev/null && \
 		cmp results/robotcov.json results-parallel/robotcov.json && echo "parallel == serial"'
 
+# Robot x Python cells the unit tests must pass on: the oldest and newest Robot on the oldest
+# and newest Python, the releases in between on one Python. The supported range in
+# pyproject.toml and the README is whatever passes here.
+MATRIX := 7.0.1:3.11 7.0.1:3.14 7.1.1:3.13 7.2.2:3.13 7.3.2:3.13 7.4.2:3.13 7.5.1:3.11 7.5.1:3.14
+
+# One cell: make test-cell RF=7.2.2 PY=3.13. Isolated: the project and a pinned Robot in a
+# throwaway environment, so nothing of the locked dev environment leaks in.
+.PHONY: test-cell
+test-cell: $(NEED_IMAGE) ## Unit tests on one Robot x Python cell: make test-cell RF=7.2.2 PY=3.13
+	@test -n "$(RF)" -a -n "$(PY)" || { echo "test-cell: give RF= and PY="; exit 1; }
+	$(IN_IMAGE) uv run --isolated --no-dev --python $(PY) --with robotframework==$(RF) --with pytest \
+		pytest -q -p no:cacheprovider
+
+.PHONY: test-matrix
+test-matrix: $(NEED_IMAGE) ## Unit tests on every Robot x Python cell of MATRIX
+	@for cell in $(MATRIX); do \
+		echo "== Robot $${cell%%:*} / Python $${cell##*:}"; \
+		$(MAKE) --no-print-directory test-cell RF=$${cell%%:*} PY=$${cell##*:} IMAGE_BUILD= || exit 1; \
+	done
+
 ##@ Coverage
 
 .PHONY: coverage

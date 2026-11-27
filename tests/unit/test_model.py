@@ -1,7 +1,12 @@
 from pathlib import Path
 from textwrap import dedent
 
+import pytest
+from robot.version import VERSION
+
 from robotcov.model import KeywordInfo, analyze_file, find_robot_files
+
+RF_VERSION = tuple(int(x) for x in VERSION.split(".")[:2])
 
 
 def model(tmp_path: Path, text: str, name: str = "k.resource", include_tests: bool = False):
@@ -87,12 +92,9 @@ def test_loops_try_and_group(tmp_path: Path) -> None:
             FINALLY
                 Log    done
             END
-            GROUP    named
-                Log    in group
-            END
         """,
     )
-    assert m.lines == {3, 4, 6, 7, 9, 10, 12, 14, 16, 18, 19}
+    assert m.lines == {3, 4, 6, 7, 9, 10, 12, 14, 16}
     assert m.arcs == {
         (3, "for-body"),
         (3, "for-skip"),
@@ -102,6 +104,22 @@ def test_loops_try_and_group(tmp_path: Path) -> None:
         (13, "else"),
         (15, "finally"),
     }
+
+
+@pytest.mark.skipif(RF_VERSION < (7, 2), reason="GROUP is new in Robot 7.2")
+def test_group(tmp_path: Path) -> None:
+    m = model(
+        tmp_path,
+        """
+        *** Keywords ***
+        K
+            GROUP    named
+                Log    in group
+            END
+        """,
+    )
+    assert m.lines == {3, 4}
+    assert m.arcs == set()
 
 
 def test_ignore_marker(tmp_path: Path) -> None:
