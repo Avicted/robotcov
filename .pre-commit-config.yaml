@@ -76,7 +76,7 @@ repos:
         name: Makefile parses
         entry: make -n --no-print-directory help
         language: system
-        files: ^Makefile$
+        files: ^Makefile(\.pre-commit)?$
         pass_filenames: false
 
       - id: spdx-header
