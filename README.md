@@ -34,7 +34,7 @@ and anything in a `--dryrun` (which records nothing).
 ## Use
 
 ```sh
-pip install robotcov            # Robot Framework 7 or newer, Python 3.11+
+uv add --dev git+https://github.com/<owner>/robotcov   # not on PyPI; Robot Framework 7+, Python 3.11+
 robotcov run -- tests/          # robot, with the listener; data goes to .robotcov/
 robotcov report                 # terminal table
 robotcov report --format html --format xml --format json --fail-under 80
