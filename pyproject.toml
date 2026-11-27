@@ -1,0 +1,48 @@
+[project]
+name = "robotcov"
+version = "0.1.0"
+description = "Test coverage for Robot Framework keywords: keyword, line and branch coverage of .robot and .resource files."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["robotframework>=7.0"]
+
+[project.scripts]
+robotcov = "robotcov.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "coverage>=7.6",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "robotframework-pabot>=4",
+    "robotframework-robocop>=6",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/robotcov"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["robotcov"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 90
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.mypy]
+strict = true
+files = ["src"]

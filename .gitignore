@@ -1,0 +1,21 @@
+# Container state: HOME, uv cache and the venv of the dev image (see Makefile)
+.cache/
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+dist/
+# Coverage output
+.robotcov/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+robotcov.xml
+# Robot output
+output.xml
+log.html
+report.html
+results/

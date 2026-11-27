@@ -1,0 +1,99 @@
+# Run by prek (https://prek.j178.dev, a fast pre-commit drop-in that reads this file as is)
+# inside the development image, so the host needs only docker:
+#
+#   make hooks               run these on every commit, commit message and push
+#   make pre-commit-run      every hook on every file
+#   make pre-commit-pr-run   hooks on the files changed in FROM_REF..TO_REF (CI)
+#
+# The local hooks call tools from the image (docker/Dockerfile.dev) and the locked venv
+# (uv.lock), so they are `system` hooks: no network, nothing installed per run.
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+default_stages: [pre-commit]
+# Golden files are byte-exact tool output; fixtures are Robot input the tests parse.
+exclude: ^tests/fixtures/.*\.golden\.
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: ruff check --fix
+        language: system
+        types: [python]
+
+      - id: ruff-format
+        name: ruff format
+        entry: ruff format
+        language: system
+        types: [python]
+
+      - id: mypy
+        name: mypy
+        entry: mypy
+        language: system
+        types: [python]
+        files: ^src/
+        pass_filenames: false
+
+      - id: robocop
+        name: robocop (Robot Framework lint)
+        entry: robocop check
+        language: system
+        files: \.(robot|resource)$
+
+      - id: shellcheck
+        name: shellcheck
+        entry: shellcheck
+        language: system
+        types: [shell]
+
+      - id: hadolint
+        name: hadolint
+        entry: hadolint
+        language: system
+        files: ^docker/Dockerfile\.
+
+      - id: makefile
+        name: Makefile parses
+        entry: make -n --no-print-directory help
+        language: system
+        files: ^Makefile$
+        pass_filenames: false
+
+      - id: gitleaks
+        name: gitleaks (staged)
+        entry: gitleaks git --pre-commit --staged --redact --no-banner
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: conventional-commit
+        name: Conventional Commit subject
+        entry: conventional-commits
+        language: system
+        stages: [commit-msg]
+
+      # The whole gate: minutes, so on push.
+      - id: make-check
+        name: make check
+        entry: make --no-print-directory check
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

@@ -1,0 +1,41 @@
+# syntax=docker/dockerfile:1
+
+# The development image: every make target runs in it (the host needs only make and
+# docker), the prek hooks run in it (tools/git-hooks/run.sh) and CI uses nothing else.
+# The repository is bind-mounted at /workspace, never copied in, so the image is
+# rebuilt only when this file changes. The Python environment (uv sync) lives in
+# .cache/venv on the host, see DEV_RUN in the Makefile.
+#
+# Build:  make dev-image
+FROM python:3.13-slim@sha256:7249d5587b78209a006dc4a3b5340678f84ea729239193aa559962cd8c1fce50
+
+# hadolint ignore=DL3008
+RUN <<EOF
+    set -eu
+    apt-get update
+    apt-get install -y --no-install-recommends git make shellcheck
+    rm -rf /var/lib/apt/lists/*
+EOF
+
+# Pinned: a linter that changes its verdict between rebuilds without the code
+# changing is worse than none.
+RUN pip install --no-cache-dir prek==0.5.10
+
+# Static binaries lifted from their own pinned images.
+COPY --from=ghcr.io/astral-sh/uv:0.13.5@sha256:32a7bb39b496babbd997b0a39a4d66c126bdaf5661b302bf6f06abda8deca6ff /uv /usr/local/bin/uv
+COPY --from=ghcr.io/hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d /bin/hadolint /usr/local/bin/hadolint
+COPY --from=ghcr.io/gitleaks/gitleaks:v8.30.1 /usr/bin/gitleaks /usr/local/bin/gitleaks
+COPY --from=ghcr.io/avicted/conventional-commits:v1.1.0@sha256:bbec1d38f0579357b3fdacd00c26442d8b8baa579e7167d4c8535f0038ee340e /conventional-commits /usr/local/bin/conventional-commits
+
+# The Makefile and the hook runner check this to run commands directly instead of
+# starting another container. The venv is first on PATH: ruff, mypy, robocop, pytest
+# and robotcov come from `uv sync --frozen` (make sync).
+ENV ROBOTCOV_IN_CONTAINER=1 \
+    UV_PROJECT_ENVIRONMENT=/workspace/.cache/venv \
+    UV_CACHE_DIR=/workspace/.cache/uv \
+    UV_LINK_MODE=copy \
+    PATH=/workspace/.cache/venv/bin:$PATH
+
+# `make` runs the container as --user <your uid>, which owns the repo but not this
+# image: hence the system-wide safe.directory.
+RUN git config --system --add safe.directory '*'
