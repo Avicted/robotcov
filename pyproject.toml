@@ -3,7 +3,7 @@ name = "robotcov"
 version = "0.1.0"
 description = "Test coverage for Robot Framework keywords: keyword, line and branch coverage of .robot and .resource files."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = ["robotframework>=7.0"]
 
 [project.scripts]
@@ -38,7 +38,7 @@ fail_under = 90
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]

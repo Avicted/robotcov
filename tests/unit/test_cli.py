@@ -1,0 +1,62 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from robotcov.cli import main
+
+QUIET = ["--output", "NONE", "--log", "NONE", "--report", "NONE"]
+
+
+@pytest.fixture
+def in_flow(flow: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.chdir(flow)
+    return flow
+
+
+def test_run_then_report(in_flow: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    d = str(tmp_path / "d")
+    assert main(["--data-dir", d, "run", "--", *QUIET, "suite.robot"]) == 0
+    capsys.readouterr()
+    json_file = tmp_path / "r.json"
+    assert main(["--data-dir", d, "report", "--format", "json", "--json-file", str(json_file)]) == 0
+    assert json.loads(json_file.read_text())["percent"] == 62.5
+
+
+def test_fail_under(in_flow: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    d = str(tmp_path / "d")
+    main(["--data-dir", d, "run", "--", *QUIET, "suite.robot"])
+    assert main(["--data-dir", d, "report", "--fail-under", "60"]) == 0
+    assert main(["--data-dir", d, "report", "--fail-under", "70"]) == 2
+    assert "below fail-under" in capsys.readouterr().err
+
+
+def test_run_replaces_earlier_data_unless_append(in_flow: Path, tmp_path: Path) -> None:
+    d = tmp_path / "d"
+    args = ["--data-dir", str(d)]
+    main([*args, "run", "--", *QUIET, "--test", "Normal", "suite.robot"])
+    main([*args, "run", "--", *QUIET, "--test", "Normal", "suite.robot"])
+    assert len(list(d.glob("data.*.json"))) == 1
+    main([*args, "run", "--append", "--", *QUIET, "--test", "Normal", "suite.robot"])
+    assert len(list(d.glob("data.*.json"))) == 2
+    main([*args, "combine"])
+    assert len(list(d.glob("data.*.json"))) == 1
+
+
+def test_combine_adds_other_directories(in_flow: Path, tmp_path: Path) -> None:
+    for name, test in (("a", "Normal"), ("b", "Failing Keyword")):
+        main(
+            ["--data-dir", str(tmp_path / name), "run", "--", *QUIET, "--test", test, "suite.robot"]
+        )
+    main(["--data-dir", str(tmp_path / "a"), "combine", str(tmp_path / "b")])
+    out = tmp_path / "r.json"
+    main(["--data-dir", str(tmp_path / "a"), "report", "--format", "json", "--json-file", str(out)])
+    assert json.loads(out.read_text())["files"]["flow.resource"]["keywords"]["missing"] == [
+        "Unused"
+    ]
+
+
+def test_unknown_config_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "pyproject.toml").write_text("[tool.robotcov]\nbogus = 1\n")
+    monkeypatch.chdir(tmp_path)
+    assert main(["report"]) == 1

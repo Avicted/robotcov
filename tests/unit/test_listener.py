@@ -1,25 +1,10 @@
-import io
 from pathlib import Path
 
 import pytest
-import robot
+from conftest import FIXTURES
+from conftest import run_suite as run
 
-from robotcov import Listener
 from robotcov.data import combine
-
-FIXTURES = Path(__file__).parent.parent / "fixtures"
-
-
-def run(suite: Path, out: Path, **options: object) -> int:
-    return robot.run(
-        suite,
-        listener=Listener(str(out)),
-        output=None,
-        log=None,
-        report=None,
-        stdout=io.StringIO(),
-        **options,
-    )
 
 
 def rel(by_source: dict[str, set], base: Path) -> dict[str, set]:

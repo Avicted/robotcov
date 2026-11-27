@@ -1,5 +1,114 @@
-"""The `robotcov` command."""
+"""The `robotcov` command: run, combine, report."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+from robotcov import cobertura, config, htmlreport, report
+from robotcov.data import CoverageData, combine, write
+from robotcov.model import analyze_file, find_robot_files
+
+FORMATS = ("term", "html", "xml", "json")
 
 
-def main() -> int:  # pragma: no cover
-    raise SystemExit("robotcov: not implemented yet")
+def _parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="robotcov", description="Coverage for Robot Framework keywords."
+    )
+    p.add_argument("--data-dir", help="where data files go (default .robotcov)")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    run = sub.add_parser("run", help="run robot with the listener: robotcov run -- [robot args]")
+    run.add_argument("--append", action="store_true", help="keep earlier data files")
+    run.add_argument(
+        "--runner",
+        default=f"{sys.executable} -m robot",
+        help="the command to run, e.g. 'pabot --processes 4' (default: python -m robot)",
+    )
+    run.add_argument("robot_args", nargs=argparse.REMAINDER)
+
+    comb = sub.add_parser("combine", help="merge data files, from other directories too")
+    comb.add_argument("paths", nargs="*", type=Path, help="directories with data files to add")
+
+    rep = sub.add_parser("report", help="write coverage reports")
+    rep.add_argument("--format", action="append", choices=FORMATS, help="repeat; default term")
+    rep.add_argument("--source", action="append", help="directory or file to measure; repeat")
+    rep.add_argument("--include-tests", action="store_true", help="measure test case bodies too")
+    rep.add_argument("--fail-under", type=float, help="exit 2 below this total percentage")
+    rep.add_argument("--html-dir", type=Path, default=Path("htmlcov-robot"))
+    rep.add_argument("--xml-file", type=Path, default=Path("robotcov.xml"))
+    rep.add_argument("--json-file", type=Path, default=Path("robotcov.json"))
+    return p
+
+
+def _run(args: argparse.Namespace, data_dir: Path) -> int:
+    robot_args = [a for a in args.robot_args if a != "--"]
+    if not args.append:
+        for old in data_dir.glob("data.*.json"):
+            old.unlink()
+    env = {**os.environ, "ROBOTCOV_DIR": str(data_dir.resolve())}
+    cmd = [*args.runner.split(), "--listener", "robotcov.Listener", *robot_args]
+    return subprocess.call(cmd, env=env)
+
+
+def _combine(args: argparse.Namespace, data_dir: Path) -> int:
+    merged = combine(data_dir)
+    for path in args.paths:
+        merged.update(combine(path))
+    for old in data_dir.glob("data.*.json"):
+        old.unlink()
+    write(merged, data_dir)
+    return 0
+
+
+def _report(args: argparse.Namespace, cfg: config.Config, data_dir: Path) -> int:
+    base = Path.cwd()
+    sources = [Path(s) for s in (args.source or cfg.source)]
+    include_tests = args.include_tests or cfg.include_test_files
+    models = [analyze_file(p, include_tests) for p in find_robot_files(sources, cfg.omit)]
+    data = combine(data_dir) if data_dir.is_dir() else CoverageData()
+    rep = report.build(models, data, base)
+    formats = args.format or ["term"]
+    if "term" in formats:
+        print(report.terminal(rep))
+    if "html" in formats:
+        print(f"HTML report: {htmlreport.write(rep, args.html_dir)}")
+    if "xml" in formats:
+        args.xml_file.write_text(cobertura.cobertura(rep))
+        print(f"XML report: {args.xml_file}")
+    if "json" in formats:
+        args.json_file.write_text(json.dumps(report.as_json(rep), indent=1) + "\n")
+        print(f"JSON report: {args.json_file}")
+    fail_under = cfg.fail_under if args.fail_under is None else args.fail_under
+    if rep.percent < fail_under:
+        print(
+            f"robotcov: total {rep.percent:.1f}% is below fail-under {fail_under:g}%",
+            file=sys.stderr,
+        )
+        return 2
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    try:
+        cfg = config.load(Path.cwd())
+    except ValueError as e:
+        print(f"robotcov: {e}", file=sys.stderr)
+        return 1
+    data_dir = Path(args.data_dir or os.environ.get("ROBOTCOV_DIR") or cfg.data_dir)
+    if args.command == "run":
+        return _run(args, data_dir)
+    if args.command == "combine":
+        return _combine(args, data_dir)
+    return _report(args, cfg, data_dir)
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
