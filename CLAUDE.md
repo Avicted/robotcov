@@ -29,6 +29,8 @@ What the tool does and how to use it: [README.md](README.md).
 * `src/robotcov/report.py`, `cobertura.py`, `htmlreport.py`: report = model ∩ data.
 * `tests/fixtures/flow/`: a fixture whose line numbers the tests assert. Changing it means
   recounting the sets in `tests/unit/`.
+* `Makefile.pre-commit`: the hook, PR-check and commit-check targets (`pre-commit-pr-run` etc.),
+  included by `Makefile`.
 * `example/`: demo and test bed (`make coverage`, `make test-parallel`).
 * `tools/runner/runner.sh`: the self-hosted runner; `.github/workflows/ci.yml` picks it.
 

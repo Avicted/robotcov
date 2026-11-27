@@ -2,7 +2,8 @@
 #
 # Every target runs in the development image (docker/Dockerfile.dev), so the host
 # needs only make and docker, and CI runs exactly what a developer runs. Inside the
-# image (ROBOTCOV_IN_CONTAINER=1) the same targets call the tools directly.
+# image (ROBOTCOV_IN_CONTAINER=1) the same targets call the tools directly. The hook and
+# PR-check targets are in Makefile.pre-commit, included below.
 
 SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
@@ -25,14 +26,6 @@ DEV_RUN = docker run --rm --init $$([ -t 1 ] && echo -t) \
 
 IN_IMAGE   = $(if $(ROBOTCOV_IN_CONTAINER),,$(DEV_RUN))
 NEED_IMAGE = $(if $(ROBOTCOV_IN_CONTAINER),,dev-image)
-
-# The range pre-commit-pr-run and commit-check look at: what a PR from HEAD holds.
-FROM_REF ?= origin/master
-TO_REF   ?= HEAD
-
-# prek --all-files sees only tracked files: pass tracked and untracked-but-not-ignored
-# files explicitly, so a new file is checked before its first commit. NUL-separated.
-ALL_FILES := git ls-files -z -co --exclude-standard
 
 .DEFAULT_GOAL := help
 
@@ -61,15 +54,6 @@ lock: $(NEED_IMAGE) ## Update uv.lock after changing dependencies in pyproject.t
 shell: dev-image sync ## Interactive shell in the development image
 	docker run --rm --init -it --user "$$(id -u):$$(id -g)" -e HOME=$(WORKSPACE)/$(CACHE)/home \
 		-v "$(CURDIR):$(WORKSPACE)" -w $(WORKSPACE) $(DEV_IMAGE) bash
-
-.PHONY: hooks
-hooks: $(NEED_IMAGE) ## Run the prek hooks in Docker on every commit, commit message (Conventional Commits) and push
-	git config core.hooksPath tools/git-hooks
-	@printf '$(GREEN)Hooks installed$(RESET) (tools/git-hooks). Remove with: make unhook\n'
-
-.PHONY: unhook
-unhook: ## Remove the git hooks
-	git config --unset core.hooksPath || true
 
 ##@ Test (start with `make test`; `make check` is the CI gate; `make test-all` is everything)
 
@@ -155,28 +139,8 @@ lint: sync ## ruff check, ruff format --check, mypy
 format: sync ## ruff format and ruff check --fix
 	$(IN_IMAGE) sh -c 'ruff check --fix . ; ruff format .'
 
-.PHONY: pre-commit-run
-pre-commit-run: sync ## Run every prek hook on every file (tracked and untracked)
-	$(IN_IMAGE) sh -c '$(ALL_FILES) | xargs -0 -r prek run --show-diff-on-failure --files'
-
-.PHONY: pre-commit-pr-run
-pre-commit-pr-run: sync ## Run the hooks on the files changed in FROM_REF..TO_REF (what CI runs on a PR)
-	@git rev-parse -q --verify '$(FROM_REF)^{commit}' >/dev/null && git rev-parse -q --verify '$(TO_REF)^{commit}' >/dev/null \
-		|| { echo "pre-commit-pr-run: $(FROM_REF)..$(TO_REF) is not a valid range here"; exit 1; }
-	$(IN_IMAGE) prek run --show-diff-on-failure --from-ref '$(FROM_REF)' --to-ref '$(TO_REF)'
-
-.PHONY: commit-check
-commit-check: $(NEED_IMAGE) ## Check every commit subject in FROM_REF..TO_REF against Conventional Commits
-	$(IN_IMAGE) sh -c "git log --no-merges --format='%h %s' '$(FROM_REF)..$(TO_REF)' | conventional-commits"
-
-.PHONY: secrets
-secrets: $(NEED_IMAGE) ## Scan the working tree and the full git history for secrets (gitleaks)
-	$(IN_IMAGE) gitleaks dir --redact --no-banner .
-	$(IN_IMAGE) gitleaks git --redact --no-banner .
-
-.PHONY: autoupdate
-autoupdate: sync ## Bump the hook revisions in .pre-commit-config.yaml
-	$(IN_IMAGE) prek autoupdate
+# The hook, PR-check and commit-check targets (prek, gitleaks, Conventional Commits).
+include Makefile.pre-commit
 
 ##@ Runner
 
@@ -245,9 +209,13 @@ clean: ## Remove caches and generated reports (keeps the image)
 
 ##@ Help
 
+# Targets are listed under their ##@ header whichever file holds them: a category repeated in
+# Makefile.pre-commit is merged into the first one, in the order of first appearance.
 .PHONY: help
 help: ## Show this menu
-	@awk 'BEGIN {FS = ":.*##"; printf "\n$(BOLD)robotcov$(RESET)\n  Start here: $(CYAN)make test$(RESET) (fast) · $(CYAN)make check$(RESET) (the CI gate) · $(CYAN)make test-all$(RESET) (everything)\n"} \
-	      /^[a-zA-Z_.-]+:.*?##/ { printf "  $(CYAN)%-18s$(RESET) %s\n", $$1, $$2 } \
-	      /^##@/ { printf "\n$(YELLOW)$(BOLD)%s$(RESET)\n", substr($$0, 5) }' $(MAKEFILE_LIST)
-	@printf "\n"
+	@awk 'BEGIN {printf "\n$(BOLD)robotcov$(RESET)\n  Start here: $(CYAN)make test$(RESET) (fast) · $(CYAN)make check$(RESET) (the CI gate) · $(CYAN)make test-all$(RESET) (everything)\n"} \
+	      /^##@/ { cat = substr($$0, 5); if (!(cat in seen)) { seen[cat] = 1; order[++n] = cat } next } \
+	      /^[a-zA-Z_.-]+:.*?##/ { name = $$0; sub(/:.*/, "", name); desc = $$0; sub(/^[^#]*## /, "", desc); \
+	                              lines[cat] = lines[cat] sprintf("  $(CYAN)%-18s$(RESET)  %s\n", name, desc) } \
+	      END { for (i = 1; i <= n; i++) printf "\n$(YELLOW)$(BOLD)%s$(RESET)\n%s", order[i], lines[order[i]]; \
+	            printf "\n" }' $(MAKEFILE_LIST)
