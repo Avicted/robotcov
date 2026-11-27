@@ -81,10 +81,11 @@ ROBOT_COV := env COVERAGE_RCFILE=example/coveragerc robotcov
 test: test-unit test-example ## FAST, run while developing: unit tests, then the example suite with its coverage gates
 
 .PHONY: test-unit
-test-unit: sync ## Unit tests of robotcov (pytest under coverage.py, fails below 90%) and the runner-selection test
+test-unit: sync ## Unit tests of robotcov (pytest under coverage.py, fails below 90%), the runner-selection test and make clean
 	$(IN_IMAGE) coverage run -m pytest -q
 	$(IN_IMAGE) coverage report
 	$(IN_IMAGE) tools/runner/pick_test.sh
+	$(IN_IMAGE) tools/make_clean_test.sh
 
 # The run itself, no verdict: the data that test-example, test-parallel and coverage read.
 .PHONY: example-run
@@ -239,8 +240,8 @@ sbom: dev-image ## CycloneDX SBOM of the dev image into sbom.cdx.json
 .PHONY: clean
 clean: ## Remove caches and generated reports (keeps the image)
 	rm -rf .mypy_cache .ruff_cache .pytest_cache .coverage .coverage.* .coverage-robot* htmlcov htmlcov-robot \
-\t\thtmlcov-robot-python coverage.xml coverage-robot.xml robotcov.xml robotcov.json \
-\t\t.robotcov .robotcov-parallel results results-parallel dist
+		htmlcov-robot-python coverage.xml coverage-robot.xml robotcov.xml robotcov.json \
+		.robotcov .robotcov-parallel results results-parallel dist
 
 ##@ Help
 
