@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-28
+
 ### Added
 - Keyword, line and branch coverage of `.robot` and `.resource` files, from a Robot Framework
   listener (`robotcov.Listener`) and a static model of each file.
