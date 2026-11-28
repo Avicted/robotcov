@@ -17,6 +17,9 @@ All notable changes to this project are documented here. The format follows
   (a tag can be moved; what judges the code must not change between runs).
 
 ### Fixed
+- `make secrets` ignores `.cache/`, the container's venv and tool caches. On a used checkout the
+  working-tree scan read them, reported 431 findings in third-party files and took about 8
+  minutes. Everything else, and the git history, is scanned as before.
 - A truncated, hand-edited or foreign data file makes `report` and `combine` print
   `robotcov: <file>: <reason>` and exit 1, instead of a traceback. Nothing is deleted.
 - A `source` no longer walks hidden directories (`.git`, `.venv`, `.tox`), `node_modules`,
