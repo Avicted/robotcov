@@ -26,24 +26,11 @@ not run anything.
 * Accepted findings live in `.trivyignore.yaml`, scoped to one file, with a reason and an
   expiry date after which the audit fails again.
 
-## The self-hosted runner: the risk that remains
+## CI
 
-CI prefers a runner on the maintainer's own PC and falls back to GitHub-hosted runners
-(`tools/runner/pick.sh`). Read this before copying the setup.
-
-* A runner executes the repository's workflow code with its user's rights. That user is in the
-  `docker` group, which is root-equivalent on the machine. A malicious workflow on the runner
-  can take over the PC.
-* The mitigation is **who can trigger it**, not isolation: the PC is used only for pushes to
-  `master` and for pull requests from branches of this repository (never forks, never
-  Dependabot), and only when a token lets CI see that it is idle. The jobs run in the pinned
-  image, with `contents: read` and no stored credentials.
-* This is **only safe for a private repository without untrusted collaborators.** A pull
-  request can change `.github/workflows/ci.yml` itself, including its `runs-on`, so the
-  trigger rules above do not stop a malicious pull request author. If the repository ever
-  becomes public: remove the runner (`make runner-remove`), or set *Require approval for all
-  outside collaborators* and use an ephemeral runner in a throwaway VM.
-* Not done: an ephemeral runner (a fresh one per job) or a dedicated user or VM.
+CI runs only on GitHub-hosted runners (throwaway machines), with `contents: read` and no stored
+credentials. There is no self-hosted runner: one executes a pull request's workflow code with its
+user's rights, which is not safe for a public repository.
 
 ## Known limitations
 

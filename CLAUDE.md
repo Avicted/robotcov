@@ -35,7 +35,7 @@ What the tool does and how to use it: [README.md](README.md). Targets and CI set
 * `Makefile.pre-commit`: the hook, PR-check and commit-check targets (`pre-commit-pr-run` etc.),
   included by `Makefile`.
 * `example/`: demo and test bed (`make coverage`, `make test-parallel`).
-* `tools/runner/runner.sh`: the self-hosted runner; `.github/workflows/ci.yml` picks it.
+* `.github/workflows/`: `ci.yml` runs `make check` and the matrix; `release.yml` publishes a tag.
 
 ## Before a commit
 

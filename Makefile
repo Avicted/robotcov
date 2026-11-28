@@ -65,10 +65,9 @@ ROBOT_COV := env COVERAGE_RCFILE=example/coveragerc robotcov
 test: test-unit test-example ## FAST, run while developing: unit tests, then the example suite with its coverage gates
 
 .PHONY: test-unit
-test-unit: sync ## Unit tests of robotcov (pytest under coverage.py, fails below 90%), the runner-selection test, make clean and make new-version
+test-unit: sync ## Unit tests of robotcov (pytest under coverage.py, fails below 90%), make clean and make new-version
 	$(IN_IMAGE) coverage run -m pytest -q
 	$(IN_IMAGE) coverage report
-	$(IN_IMAGE) tools/runner/pick_test.sh
 	$(IN_IMAGE) tools/make_clean_test.sh
 	$(IN_IMAGE) tools/new_version_test.sh
 
@@ -142,26 +141,6 @@ format: sync ## ruff format and ruff check --fix
 
 # The hook, PR-check and commit-check targets (prek, gitleaks, Conventional Commits).
 include Makefile.pre-commit
-
-##@ Runner
-
-# The GitHub Actions runner on this machine (systemd user service); CI uses it when it is
-# online and idle, GitHub-hosted runners otherwise. See tools/runner/runner.sh.
-.PHONY: runner-install runner-start runner-stop runner-status runner-remove
-runner-install: ## Download, register (needs `gh` access to the repo) and start the self-hosted runner
-	tools/runner/runner.sh install
-
-runner-start: ## Start the runner service
-	tools/runner/runner.sh start
-
-runner-stop: ## Stop the runner: CI falls back to GitHub-hosted runners
-	tools/runner/runner.sh stop
-
-runner-status: ## Service state, and what GitHub sees of the runner
-	tools/runner/runner.sh status
-
-runner-remove: ## Stop, unregister and delete the runner
-	tools/runner/runner.sh remove
 
 ##@ Build
 

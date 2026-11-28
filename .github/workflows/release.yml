@@ -16,8 +16,7 @@ concurrency:
 
 jobs:
   release:
-    # GitHub-hosted only: this job holds a write token, so it never runs on the maintainer's PC
-    # (the self-hosted runner is root-equivalent; see SECURITY.md).
+    # GitHub-hosted: this job holds a write token, and a hosted runner is a throwaway machine.
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

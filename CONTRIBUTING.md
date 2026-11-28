@@ -91,28 +91,10 @@ hashes `uv sync --frozen` verifies, and a Trivy scan of the image (on the host; 
 where the pre-push hook runs, only the dependency audit). Actions are pinned by commit SHA,
 images by digest, and Dependabot proposes updates weekly. `make sbom` writes a CycloneDX SBOM.
 
-## CI and the self-hosted runner
+## CI
 
-`.github/workflows/ci.yml` runs `make check`. A small hosted job (`pick-runner`) chooses where:
-the runner on the maintainer's PC when it is online and idle, GitHub's `ubuntu-latest` otherwise.
-Stopping the PC never blocks CI; it only costs hosted minutes.
-
-The PC is used only for pushes to `master` and pull requests from this repository's own branches,
-never forks or Dependabot (`tools/runner/pick.sh`, tested by `pick_test.sh`). That is **only safe
-for a private repository**: a pull request can edit the workflow itself, so read
-[SECURITY.md](SECURITY.md) before using it anywhere else.
-
-One-time setup:
-
-1. `make runner-install` downloads the pinned runner (checksum-verified), registers it with the
-   label `avic-pc` and starts it as a systemd *user* service. Run `loginctl enable-linger $USER`
-   once so it keeps running when you are logged out. Your user must reach the Docker daemon.
-2. Create a fine-grained personal access token limited to this repository with
-   **Administration: read** and save it as the Actions secret `RUNNER_STATUS_TOKEN`:
-   `gh secret set RUNNER_STATUS_TOKEN`. (`GITHUB_TOKEN` cannot list runners. Without the secret,
-   CI always uses GitHub-hosted runners.)
-
-Afterwards: `make runner-status`, `runner-stop`, `runner-start`, `runner-remove`.
+`.github/workflows/ci.yml` runs `make check` and `make test-matrix` on GitHub-hosted runners, with
+a read-only token and no secrets. The same targets run on your machine; CI adds nothing of its own.
 
 GitHub offers no branch protection on a private repository on the Free plan, so the pre-push hook
 (`make check`) is the gate on `master`.

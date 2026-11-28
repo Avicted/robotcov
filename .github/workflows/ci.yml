@@ -19,36 +19,8 @@ concurrency:
 # Every step is a make target, so CI runs exactly what a developer runs.
 # Actions are pinned by commit SHA (the tag in the comment); Dependabot keeps both current.
 jobs:
-  # GitHub has no "self-hosted, else hosted" runs-on, so a small hosted job decides. The rules
-  # (trusted triggers only, online and idle, else hosted) are in tools/runner/pick.sh, and
-  # tested by tools/runner/pick_test.sh. RUNNER_STATUS_TOKEN: fine-grained PAT, this repository
-  # only, "Administration: read" (GITHUB_TOKEN cannot list runners); CONTRIBUTING.md explains it.
-  pick-runner:
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    outputs:
-      runs-on: ${{ steps.pick.outputs.runs-on }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: tools/runner
-          persist-credentials: false
-      - id: pick
-        env:
-          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
-          EVENT_NAME: ${{ github.event_name }}
-          REF: ${{ github.ref }}
-          REPO: ${{ github.repository }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          ACTOR: ${{ github.actor }}
-        run: |
-          runs_on=$(tools/runner/pick.sh)
-          echo "runs-on=$runs_on" >> "$GITHUB_OUTPUT"
-          echo "Running on: $runs_on" >> "$GITHUB_STEP_SUMMARY"
-
   check:
-    needs: pick-runner
-    runs-on: ${{ fromJSON(needs.pick-runner.outputs.runs-on) }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       # Full history: the PR checks look at origin/<base>..HEAD.
@@ -93,8 +65,7 @@ jobs:
 
   # The unit tests on every Robot Framework x Python pair the README says is supported.
   matrix:
-    needs: pick-runner
-    runs-on: ${{ fromJSON(needs.pick-runner.outputs.runs-on) }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
