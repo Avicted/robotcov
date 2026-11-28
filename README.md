@@ -107,6 +107,11 @@ include_test_files = false            # true: measure test case bodies too, not 
 fail_under = 80
 ```
 
+Under a `source`, directories that are hidden (`.git`, `.venv`, `.tox`), `node_modules`,
+`__pycache__` and any virtualenv (a directory with a `pyvenv.cfg`) are skipped, so the default
+`"."` measures your project and not its environments. Name one of them as a `source` to measure
+it anyway.
+
 `report` also takes `--source`, `--include-tests` and `--fail-under`, and the output paths
 `--html-dir`, `--xml-file` and `--json-file`. `--data-dir` (before the subcommand) moves the
 data directory.

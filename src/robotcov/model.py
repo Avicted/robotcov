@@ -23,6 +23,7 @@ Measured per file:
 from __future__ import annotations
 
 import fnmatch
+import os
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -167,11 +168,36 @@ def analyze_file(path: Path, include_tests: bool = False) -> FileModel:
         return FileModel(str(path), error=str(e))
 
 
+# Directories under a source that are not the project's own files, whatever their depth.
+_NOT_OURS = {"node_modules", "__pycache__"}
+
+
+def _skipped(directory: Path) -> bool:
+    """Hidden (.git, .venv, .tox, ...), vendored, bytecode, or a virtualenv under any name."""
+    return (
+        directory.name.startswith(".")
+        or directory.name in _NOT_OURS
+        or (directory / "pyvenv.cfg").is_file()
+    )
+
+
+def _walk(root: Path) -> Iterator[Path]:
+    """The files under ``root``, in order. ``root`` itself is never skipped: it was asked for."""
+    for top, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if not _skipped(Path(top) / d))
+        yield from (Path(top) / f for f in sorted(files))
+
+
 def find_robot_files(roots: Sequence[Path], omit: Sequence[str] = ()) -> Iterator[Path]:
-    """Every .robot and .resource file under ``roots``, minus ``omit`` (glob patterns)."""
+    """Every .robot and .resource file under ``roots``, minus ``omit`` (glob patterns).
+
+    A directory below a root is skipped when it is hidden, is ``node_modules`` or
+    ``__pycache__``, or holds a ``pyvenv.cfg`` (a virtualenv): `source = ["."]` then measures the
+    project and not its environments. Name such a directory as a source to measure it anyway.
+    """
     seen: set[Path] = set()
     for root in roots:
-        candidates = [root] if root.is_file() else sorted(root.rglob("*"))
+        candidates = [root] if root.is_file() else _walk(root)
         for p in candidates:
             if p.suffix not in ROBOT_SUFFIXES or not p.is_file():
                 continue

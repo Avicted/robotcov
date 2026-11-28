@@ -9,6 +9,10 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 - A truncated, hand-edited or foreign data file makes `report` and `combine` print
   `robotcov: <file>: <reason>` and exit 1, instead of a traceback. Nothing is deleted.
+- A `source` no longer walks hidden directories (`.git`, `.venv`, `.tox`), `node_modules`,
+  `__pycache__` or virtualenvs (a `pyvenv.cfg`): with the default `"."`, the `.robot` and
+  `.resource` files of installed packages used to be measured and read as 0%. A directory named
+  as a source is still measured.
 - `robotcov combine` deletes only the data files it merged: a file written by a parallel process
   while it ran (it used to be listed after the merge) is kept for the next `combine`.
 - `[tool.robotcov]` values are type-checked: `source = "tests"` (read as five one-letter

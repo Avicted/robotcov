@@ -161,6 +161,41 @@ def test_find_robot_files(tmp_path: Path) -> None:
     assert found == {"x.robot", "y.resource"}
 
 
+def _tree(root: Path, *names: str) -> None:
+    for name in names:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text("")
+
+
+def test_find_robot_files_skips_what_is_not_the_projects_own(tmp_path: Path) -> None:
+    _tree(
+        tmp_path,
+        "tests/a.resource",
+        "tests/sub/b.robot",
+        # not the project's own: environments, caches, vendored packages, VCS data
+        ".venv/pyvenv.cfg",
+        ".venv/lib/site-packages/lib/vendored.resource",
+        ".tox/py/x/tox.resource",
+        ".git/hooks/h.robot",
+        "node_modules/pkg/n.resource",
+        "tests/__pycache__/c.robot",
+        "tools/envs/py311/pyvenv.cfg",  # a virtualenv under any name
+        "tools/envs/py311/lib/site-packages/e.resource",
+    )
+    found = {p.relative_to(tmp_path).as_posix() for p in find_robot_files([tmp_path])}
+    assert found == {"tests/a.resource", "tests/sub/b.robot"}
+
+
+def test_find_robot_files_never_skips_what_it_was_asked_for(tmp_path: Path) -> None:
+    _tree(tmp_path, ".hidden/h.resource", "node_modules/pkg/n.resource", "env/pyvenv.cfg")
+    _tree(tmp_path, "env/e.resource", ".dot/x.robot")
+    asked = [tmp_path / ".hidden", tmp_path / "node_modules", tmp_path / "env"]
+    found = {p.name for p in find_robot_files(asked)}
+    assert found == {"h.resource", "n.resource", "e.resource"}
+    # a file named on its own is measured wherever it is
+    assert [p.name for p in find_robot_files([tmp_path / ".dot" / "x.robot"])] == ["x.robot"]
+
+
 def test_a_file_that_cannot_be_decoded_is_empty_and_says_why(tmp_path: Path) -> None:
     path = tmp_path / "latin1.resource"
     path.write_bytes(b"*** Keywords ***\nK\n    Log    caf\xe9\n")
