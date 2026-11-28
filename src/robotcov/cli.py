@@ -106,6 +106,14 @@ def _report(args: argparse.Namespace, cfg: config.Config, data_dir: Path) -> int
         )
         return 1
     data = combine(data_dir)
+    recorded = {*data.keywords, *data.lines, *data.arcs}
+    if recorded and models and not recorded & {m.path for m in models}:
+        print(
+            f"robotcov: warning: none of the {len(models)} measured files appears in the data, "
+            "so every file reads as 0%. Was the data recorded from another checkout path "
+            "(a container, another runner)? Paths are matched as absolute paths.",
+            file=sys.stderr,
+        )
     rep = report.build(models, data, base)
     formats = args.format or ["term"]
     if "term" in formats:

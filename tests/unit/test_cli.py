@@ -82,6 +82,22 @@ def test_report_skips_and_names_a_file_it_cannot_read(
     assert "skipped" in capsys.readouterr().err
 
 
+def test_report_warns_when_no_data_matches_the_files(
+    in_flow: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    d = str(tmp_path / "d")
+    main(["--data-dir", d, "run", "--", *QUIET, "suite.robot"])
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "other.resource").write_text("*** Keywords ***\nK\n    Log    x\n")
+    capsys.readouterr()
+    assert main(["--data-dir", d, "report", "--source", str(elsewhere)]) == 0
+    assert "none of the 1 measured files" in capsys.readouterr().err
+    # the same data against the files it came from: no warning
+    assert main(["--data-dir", d, "report"]) == 0
+    assert "none of the" not in capsys.readouterr().err
+
+
 def test_unknown_config_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / "pyproject.toml").write_text("[tool.robotcov]\nbogus = 1\n")
     monkeypatch.chdir(tmp_path)
