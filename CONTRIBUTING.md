@@ -32,6 +32,8 @@ PATH, with the RobotCode extension for editing `.robot` files.
 | run every test | `make test-all` | a few minutes |
 | run what CI runs (lint, tests, build, audits) | `make check` | a few minutes |
 | format | `make format` | seconds |
+| cut a release (bump, CHANGELOG, lock, gate, commit, tag) | `make new-version minor` | a few minutes |
+| see what a release will ship | `make release TAG=v0.1.0` | a few minutes |
 
 Hooks and PR checks live in `Makefile.pre-commit` (included by the `Makefile`):
 
@@ -57,6 +59,30 @@ checks that a pabot run's combined coverage equals the serial run's.
 Add the pair to `MATRIX` in the `Makefile`, run `make test-cell RF=<version> PY=<python>`, then add
 it to the table under "Supported versions" in the README. `tests/unit/test_docs.py` fails when the
 `Makefile`, the README and its own list disagree, so update that list too: the range is a decision.
+
+## Releasing
+
+Releases are GitHub Releases, not PyPI. Put the user-visible changes under `## [Unreleased]` in
+`CHANGELOG.md` as you work, then, on a clean `master`:
+
+```sh
+make new-version minor      # or major, or patch
+git push origin master v0.2.0
+```
+
+`make new-version` works out the next version from the latest `vX.Y.Z` tag (none yet: the first
+`minor` is 0.1.0), then in order: refuses unless you are on `master` with a clean tree; sets the
+version in `pyproject.toml` and `src/robotcov/__init__.py`; turns `[Unreleased]` into a dated
+section (and refuses if it is empty: a release needs notes); runs `uv lock`; runs `make check`;
+commits `chore(release): vX.Y.Z` and creates the annotated tag. If anything fails, nothing is
+committed and the edits stay in the tree (`git checkout .` undoes them). It never pushes.
+
+Pushing the tag starts `.github/workflows/release.yml` on a GitHub-hosted runner: it checks that
+the tag, both version files and the CHANGELOG agree, runs the whole gate, builds, writes
+`SHA256SUMS` and the release notes, and creates the release (`make release`, then
+`make release-publish`, which also refuses a tag that is not on `master`).
+`make release TAG=vX.Y.Z` does the first half locally. The release carries the checksums but no
+build attestation.
 
 ## Security and supply chain
 

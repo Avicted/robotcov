@@ -19,12 +19,13 @@ Keywords never called:
 
 ## Install
 
-Robot Framework 7.0+ and Python 3.11+. Pre-release: nothing is tagged or on PyPI yet, so install
-from GitHub.
+Robot Framework 7.0+ and Python 3.11+. Not on PyPI: install a release from GitHub. Each release
+on the [releases page](https://github.com/Avicted/robotcov/releases) has the wheel, the sdist and
+their SHA-256 checksums.
 
 ```sh
-uv add --dev git+https://github.com/Avicted/robotcov
-# or: pip install git+https://github.com/Avicted/robotcov
+uv add --dev git+https://github.com/Avicted/robotcov@v0.1.0
+# or: pip install git+https://github.com/Avicted/robotcov@v0.1.0
 ```
 
 ## Quickstart

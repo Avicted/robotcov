@@ -6,7 +6,7 @@ Please do not open a public issue. Use GitHub's private vulnerability reporting
 (*Security* tab, *Report a vulnerability*) on this repository. Reports are handled on a
 best-effort basis; there is no bug bounty.
 
-robotcov is pre-release: only the latest commit on `master` is supported.
+Only the latest release, and the latest commit on `master`, are supported.
 
 ## What robotcov does with your files
 

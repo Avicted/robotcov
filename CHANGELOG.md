@@ -13,6 +13,9 @@ All notable changes to this project are documented here. The format follows
 - `robotcov run --python`: Robot under coverage.py, for the Python keyword libraries.
 - pabot support: one data file per process, merged by `report` and `combine`.
 - `# robotcov: ignore` and `[tool.robotcov]` configuration.
-
-### Not yet released
-No version has been tagged or published.
+- Lines counted: calls to user keywords, a keyword's `[Setup]` and `[Teardown]`, `VAR`, `RETURN`,
+  `BREAK`, `CONTINUE` and the headers of `IF`, `FOR`, `WHILE`, `TRY` and `GROUP`.
+- `report` names a `.robot` or `.resource` file it cannot read (for example, not UTF-8) and skips
+  it, and warns when none of the measured files appears in the data (data recorded from another
+  checkout path).
+- Releases: `make new-version <major|minor|patch>` and a workflow that publishes a GitHub Release.
