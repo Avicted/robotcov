@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -68,8 +69,23 @@ def test_cobertura(flow: Path, flow_data: CoverageData) -> None:
 
 def test_html(flow: Path, flow_data: CoverageData, tmp_path: Path) -> None:
     index = htmlreport.write(build(flow, flow_data), tmp_path / "html")
-    assert "flow.resource" in index.read_text()
-    page = (tmp_path / "html" / "flow.resource.html").read_text()
+    link = re.search(r'href="(flow\.resource[^"]*\.html)"', index.read_text())
+    assert link, "the index links to the page of flow.resource"
+    page = (tmp_path / "html" / link.group(1)).read_text()
     assert 'class="l miss"><span class="n">13' in page
     assert "keyword never called" in page
     assert "never: for-body" in page
+
+
+def test_html_pages_of_similarly_named_files_do_not_collide(tmp_path: Path) -> None:
+    for name in ("a/b_c.resource", "a_b/c.resource"):
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text(f"*** Keywords ***\n{name}\n    Log    x\n")
+    rep = report.build(
+        [analyze_file(p) for p in find_robot_files([tmp_path])], CoverageData(), tmp_path
+    )
+    out = tmp_path / "html"
+    htmlreport.write(rep, out)
+    pages = sorted(p.name for p in out.glob("*.html") if p.name != "index.html")
+    assert len(pages) == 2
+    assert [("a/b_c.resource" in (out / p).read_text()) for p in pages].count(True) == 1

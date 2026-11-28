@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from html import escape
 from pathlib import Path
 
@@ -28,7 +29,9 @@ def _page(title: str, body: str) -> str:
 
 
 def _slug(path: str) -> str:
-    return path.replace("/", "_").replace("\\", "_") + ".html"
+    # The hash keeps `a/b_c` and `a_b/c` apart; the readable part is only for humans.
+    flat = path.replace("/", "_").replace("\\", "_")
+    return f"{flat}.{hashlib.sha1(path.encode()).hexdigest()[:8]}.html"
 
 
 def _file_page(f: FileReport, source: str) -> str:
