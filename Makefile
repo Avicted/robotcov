@@ -65,11 +65,12 @@ ROBOT_COV := env COVERAGE_RCFILE=example/coveragerc robotcov
 test: test-unit test-example ## FAST, run while developing: unit tests, then the example suite with its coverage gates
 
 .PHONY: test-unit
-test-unit: sync ## Unit tests of robotcov (pytest under coverage.py, fails below 90%), make clean and make new-version
+test-unit: sync ## Unit tests of robotcov (pytest under coverage.py, fails below 90%), make clean, make new-version and the gitleaks config
 	$(IN_IMAGE) coverage run -m pytest -q
 	$(IN_IMAGE) coverage report
 	$(IN_IMAGE) tools/make_clean_test.sh
 	$(IN_IMAGE) tools/new_version_test.sh
+	$(IN_IMAGE) tools/secrets_test.sh
 
 # The run itself, no verdict: the data that test-example, test-parallel and coverage read.
 .PHONY: example-run

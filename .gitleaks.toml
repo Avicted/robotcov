@@ -1,0 +1,10 @@
+# gitleaks reads this file from the root of what it scans (make secrets, the gitleaks hook).
+# tools/secrets_test.sh checks that it does what the comments below say.
+title = "robotcov"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Container state, never committed (.gitignore): the venv, the uv cache, the Trivy DB and the prek hook sources. Third-party files there (a license index, test keys in packages) gave 431 findings and an 8 minute working-tree scan."
+paths = ['''^\.cache/''']
