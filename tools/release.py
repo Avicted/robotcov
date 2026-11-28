@@ -2,7 +2,7 @@
 # Copyright 2026 Victor Anderssén
 """The file edits and checks of a release; `make new-version` and `make release` call this.
 
-    release.py latest                      tags on stdin -> the latest vX.Y.Z (or nothing)
+    release.py latest [TAG ...]            the latest vX.Y.Z of the tags (or nothing)
     release.py bump KIND [--base vX.Y.Z]   edit the version files and the CHANGELOG
     release.py check TAG                   TAG, pyproject, __version__ and CHANGELOG agree
     release.py notes TAG                   the CHANGELOG section of TAG, for the release page
@@ -128,7 +128,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     p = argparse.ArgumentParser(prog="release.py", description=__doc__.splitlines()[0])
     p.add_argument("--root", type=Path, default=root, help=argparse.SUPPRESS)
     sub = p.add_subparsers(dest="command", required=True)
-    sub.add_parser("latest")
+    sub.add_parser("latest").add_argument("tags", nargs="*")
     b = sub.add_parser("bump")
     b.add_argument("kind", choices=KINDS)
     b.add_argument("--base", default="", help="the latest tag, empty if there is none")
@@ -138,7 +138,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     args = p.parse_args(argv)
     try:
         if args.command == "latest":
-            tag = latest_tag(sys.stdin.read().split())
+            tag = latest_tag(args.tags)
             print(tag or "")
         elif args.command == "bump":
             base = args.base[1:] if args.base.startswith("v") else args.base

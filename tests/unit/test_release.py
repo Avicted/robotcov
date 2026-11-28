@@ -63,6 +63,12 @@ def test_latest_tag_is_by_number_and_ignores_other_tags() -> None:
     assert release.latest_tag([]) is None
 
 
+def test_latest_command(capsys: pytest.CaptureFixture[str]) -> None:
+    assert release.main(["latest", "v0.2.0", "v0.10.0", "junk"]) == 0
+    assert release.main(["latest"]) == 0
+    assert capsys.readouterr().out == "v0.10.0\n\n"
+
+
 def test_cut_changelog_moves_the_entries_and_leaves_an_empty_unreleased() -> None:
     cut = release.cut_changelog(CHANGELOG, "0.2.0", "2026-03-04")
     assert "## [Unreleased]\n\n## [0.2.0] - 2026-03-04\n\n### Added\n- A thing." in cut

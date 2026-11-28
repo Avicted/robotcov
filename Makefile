@@ -65,11 +65,12 @@ ROBOT_COV := env COVERAGE_RCFILE=example/coveragerc robotcov
 test: test-unit test-example ## FAST, run while developing: unit tests, then the example suite with its coverage gates
 
 .PHONY: test-unit
-test-unit: sync ## Unit tests of robotcov (pytest under coverage.py, fails below 90%), the runner-selection test and make clean
+test-unit: sync ## Unit tests of robotcov (pytest under coverage.py, fails below 90%), the runner-selection test, make clean and make new-version
 	$(IN_IMAGE) coverage run -m pytest -q
 	$(IN_IMAGE) coverage report
 	$(IN_IMAGE) tools/runner/pick_test.sh
 	$(IN_IMAGE) tools/make_clean_test.sh
+	$(IN_IMAGE) tools/new_version_test.sh
 
 # The run itself, no verdict: the data that test-example, test-parallel and coverage read.
 .PHONY: example-run
@@ -168,6 +169,55 @@ runner-remove: ## Stop, unregister and delete the runner
 build: sync ## Build the wheel and sdist into dist/, and check what they ship (nothing is published)
 	$(IN_IMAGE) uv build --quiet --clear
 	$(IN_IMAGE) python tools/check_dist.py dist
+
+##@ Release (make new-version minor, then push master and the tag it prints)
+
+# The word after new-version is its argument: major, minor and patch are targets that do nothing.
+BUMP := $(filter major minor patch,$(MAKECMDGOALS))
+.PHONY: major minor patch
+major minor patch: ; @:
+
+# What new-version runs before it commits. Overridable so tools/new_version_test.sh can run
+# without the network and the image.
+GATE ?= $(MAKE) check
+LOCK ?= $(MAKE) lock
+
+# On the host (git and the prek hooks run there). It edits files, runs the gate, commits and tags;
+# it never pushes: pushing the tag is what publishes the release (.github/workflows/release.yml).
+.PHONY: new-version
+new-version: ## Next release: bump the version and CHANGELOG, lock, gate, commit and tag. make new-version <major|minor|patch>
+	@[ "$(words $(MAKECMDGOALS))" = 2 ] && [ "$(words $(BUMP))" = 1 ] || \
+		{ echo "usage: make new-version <major|minor|patch>" >&2; exit 1; }
+	@[ "$$(git rev-parse --abbrev-ref HEAD)" = master ] || \
+		{ echo "release: not on master" >&2; exit 1; }
+	@[ -z "$$(git status --porcelain)" ] || \
+		{ echo "release: the working tree is not clean" >&2; exit 1; }
+	@base=$$($(IN_IMAGE) python tools/release.py latest $$(git tag --list 'v*')) && \
+	version=$$($(IN_IMAGE) python tools/release.py bump $(BUMP) --base "$$base") && \
+	tag="v$$version" && \
+	{ { $(LOCK) && $(GATE); } || { echo "release: $$tag failed; the edits are left in the tree (git checkout . undoes them)" >&2; exit 1; }; } && \
+	git add pyproject.toml src/robotcov/__init__.py CHANGELOG.md uv.lock && \
+	git commit -q -m "chore(release): $$tag" && \
+	git tag -a "$$tag" -m "robotcov $$version" && \
+	echo "release: $$tag is committed and tagged here. To publish it:" && \
+	echo "  git push origin master $$tag"
+
+# What the release workflow runs, and what you can run to see what it will publish.
+.PHONY: release
+release: ## Everything a release ships, from TAG=vX.Y.Z: tag check, the gate, wheel and sdist, checksums, notes
+	@[ -n "$(TAG)" ] || { echo "usage: make release TAG=vX.Y.Z" >&2; exit 1; }
+	$(IN_IMAGE) python tools/release.py check $(TAG)
+	$(MAKE) check
+	$(IN_IMAGE) sh -c 'test -f dist/robotcov-$(TAG:v%=%)-py3-none-any.whl \
+		&& cd dist && sha256sum *.whl *.tar.gz > SHA256SUMS'
+	$(IN_IMAGE) sh -c 'python tools/release.py notes $(TAG) > dist/RELEASE_NOTES.md'
+
+# On the host, like audit-image: gh is not in the image and needs the token (GH_TOKEN in CI).
+.PHONY: release-publish
+release-publish: ## Create the GitHub release for TAG=vX.Y.Z from dist/ (after make release; needs gh)
+	@[ -n "$(TAG)" ] || { echo "usage: make release-publish TAG=vX.Y.Z" >&2; exit 1; }
+	gh release create $(TAG) dist/*.whl dist/*.tar.gz dist/SHA256SUMS --verify-tag \
+		--title "robotcov $(TAG:v%=%)" --notes-file dist/RELEASE_NOTES.md
 
 ##@ Security
 
