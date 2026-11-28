@@ -57,7 +57,7 @@ robotcov report --format html --format xml --format json --fail-under 80
 | | Counted |
 |---|---|
 | Keywords | user keywords called or not |
-| Lines | executable statements: keyword calls, `VAR`, `RETURN`, `BREAK`, `CONTINUE`, `[Teardown]`, and the `IF`, `FOR`, `WHILE`, `TRY`, `GROUP` headers |
+| Lines | executable statements: keyword calls, `VAR`, `RETURN`, `BREAK`, `CONTINUE`, `[Setup]`, `[Teardown]`, and the `IF`, `FOR`, `WHILE`, `TRY`, `GROUP` headers |
 | Branches | `IF`/`ELSE IF`/`ELSE` (and the implicit else), `TRY`'s `EXCEPT`/`ELSE`/`FINALLY`, `FOR`/`WHILE` entered or skipped |
 
 The total is `(lines hit + branch outcomes hit) / (lines + branch outcomes)`, like coverage.py

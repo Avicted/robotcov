@@ -8,8 +8,9 @@ that was never called, or an ELSE that was never taken, shows up as a miss.
 Measured per file:
 
 * keywords: user keywords, by the line of their name;
-* lines: executable statements (keyword calls, VAR, RETURN, BREAK, CONTINUE, [Teardown]) and
-  the headers of IF, FOR, WHILE, TRY and GROUP, by the first line of the statement;
+* lines: executable statements (keyword calls, VAR, RETURN, BREAK, CONTINUE, [Setup],
+  [Teardown]) and the headers of IF, FOR, WHILE, TRY and GROUP, by the first line of the
+  statement;
 * arcs: the outcomes of a branch point, as ``(line, label)``.
   IF: ``if``, ``else-if``, ``else`` and ``else-implicit`` (no branch taken, when there is no
   ELSE); FOR and WHILE: ``for-body``/``for-skip`` and ``while-body``/``while-skip``;
@@ -46,6 +47,7 @@ _EXECUTABLE = (
     statements.ReturnStatement,
     statements.Break,
     statements.Continue,
+    statements.Setup,
     statements.Teardown,
 )
 

@@ -167,3 +167,18 @@ def test_a_file_that_cannot_be_decoded_is_empty_and_says_why(tmp_path: Path) -> 
     model = analyze_file(path)
     assert (model.keywords, model.lines, model.arcs) == ([], set(), set())
     assert model.error and "utf-8" in model.error
+
+
+def test_keyword_setup_is_a_line(tmp_path: Path) -> None:
+    # Probed against Robot 7.5.1: a keyword's [Setup] is reported as a SETUP item on its line.
+    m = model(
+        tmp_path,
+        """
+        *** Keywords ***
+        K
+            [Setup]    Log    up
+            Log    body
+            [Teardown]    Log    down
+        """,
+    )
+    assert m.lines == {3, 4, 5}
