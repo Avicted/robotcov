@@ -1,6 +1,6 @@
 [project]
 name = "robotcov"
-version = "0.1.0"
+version = "0.1.1"
 description = "Test coverage for Robot Framework keywords: keyword, line and branch coverage of .robot and .resource files."
 readme = "README.md"
 requires-python = ">=3.11"

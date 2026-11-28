@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-28
+
 ### Added
 - Python 3.15 is supported: Robot 7.0.1 and 7.5.1 pass the unit tests on it, and `make check`
   already ran on it.
