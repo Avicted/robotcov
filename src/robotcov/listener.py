@@ -37,11 +37,6 @@ _CONTAINERS = {"IF/ELSE ROOT", "TRY/EXCEPT ROOT", "FOR", "WHILE", "GROUP"}
 Event = tuple[str, str, Any]  # (kind, source, lineno | (lineno, label))
 
 
-def _source(item: Any) -> str | None:
-    source = getattr(item, "source", None)
-    return str(Path(source).resolve()) if source else None
-
-
 class Listener:
     ROBOT_LISTENER_API_VERSION = 3
 
@@ -50,6 +45,18 @@ class Listener:
         self.data = CoverageData()
         self._frames: list[set[Event]] = []
         self._dry_run = False
+        # Path.resolve is a system call, and every body item asks for its file: once per source.
+        self._resolved: dict[str, str] = {}
+
+    def _resolve(self, source: Any) -> str:
+        key = str(source)
+        if key not in self._resolved:
+            self._resolved[key] = str(Path(source).resolve())
+        return self._resolved[key]
+
+    def _source(self, item: Any) -> str | None:
+        source = getattr(item, "source", None)
+        return self._resolve(source) if source else None
 
     def start_suite(self, data: Any, result: Any) -> None:
         # A dry run executes nothing; what it reports would be taken for coverage.
@@ -89,14 +96,14 @@ class Listener:
         self._frames.append(set())
         lineno = implementation.lineno
         if implementation.source and lineno:
-            self._event("keyword", str(Path(implementation.source).resolve()), lineno)
+            self._event("keyword", self._resolve(implementation.source), lineno)
 
     def end_user_keyword(self, data: Any, implementation: Any, result: Any) -> None:
         self._pop(result.status)
         # With this method implemented Robot reports the call through it and not through
         # end_body_item, so the line that made the call is recorded here (`data` is the call).
         if result.status != NOT_RUN and data.lineno:
-            self._event("line", _source(data), data.lineno)
+            self._event("line", self._source(data), data.lineno)
 
     # Body items: statements, and the branches and iterations of control structures ----
 
@@ -108,7 +115,7 @@ class Listener:
         if data.type in _CONTAINERS:
             return
         try:
-            source, lineno, kind = _source(data), data.lineno, data.type
+            source, lineno, kind = self._source(data), data.lineno, data.type
             if lineno:
                 if kind in _STATEMENTS:
                     self._event("line", source, lineno)
@@ -134,7 +141,7 @@ class Listener:
     # Control structures, once they have ended -----------------------------------------
 
     def end_if(self, data: Any, result: Any) -> None:
-        source = _source(data)
+        source = self._source(data)
         self._event("line", source, data.lineno)
         ran = any(branch.status != NOT_RUN for branch in result.body)
         has_else = any(branch.type == "ELSE" for branch in data.body)
@@ -148,13 +155,13 @@ class Listener:
         self._loop(data, result, "while")
 
     def _loop(self, data: Any, result: Any, kind: str) -> None:
-        source = _source(data)
+        source = self._source(data)
         self._event("line", source, data.lineno)
         if result.status == NOT_RUN:  # reached, but no iteration ran
             self._event("arc", source, (data.lineno, f"{kind}-skip"))
 
     def end_group(self, data: Any, result: Any) -> None:
-        self._event("line", _source(data), data.lineno)
+        self._event("line", self._source(data), data.lineno)
 
     # Output ---------------------------------------------------------------------------
 

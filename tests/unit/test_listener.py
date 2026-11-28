@@ -137,3 +137,30 @@ def test_the_line_of_a_user_keyword_call_counts_only_if_it_ran(tmp_path: Path) -
     data = combine(tmp_path / "d")
     assert rel(data.lines, tmp_path)["nested.robot"] == {3, 7, 8, 12}
     assert rel(data.keywords, tmp_path)["nested.robot"] == {6, 11}
+
+
+def test_a_source_is_resolved_once_not_once_per_event(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Path.resolve is a system call; a loop of 50 calls would otherwise make hundreds."""
+    (tmp_path / "k.resource").write_text("*** Keywords ***\nStep\n    No Operation\n")
+    (tmp_path / "s.robot").write_text(
+        "*** Settings ***\nResource    k.resource\n"
+        "*** Test Cases ***\nLoop\n    FOR    ${i}    IN RANGE    50\n        Step\n    END\n"
+    )
+    resolved: list[str] = []
+
+    class Counting(type(Path())):  # type: ignore[misc]
+        def resolve(self, strict: bool = False) -> "Counting":
+            resolved.append(str(self))
+            return super().resolve(strict)  # type: ignore[no-any-return]
+
+    monkeypatch.setattr("robotcov.listener.Path", Counting)
+    assert run(tmp_path / "s.robot", tmp_path / "d") == 0
+    monkeypatch.undo()
+
+    data = combine(tmp_path / "d")
+    assert {Path(s).name for s in data.lines} == {"k.resource", "s.robot"}
+    # the data, unchanged: the keyword ran, the loop body, and the call on every iteration
+    assert data.keywords[str(tmp_path / "k.resource")] == {2}
+    assert sorted(resolved) == sorted({str(tmp_path / "k.resource"), str(tmp_path / "s.robot")})

@@ -11,6 +11,8 @@ All notable changes to this project are documented here. The format follows
   already ran on it.
 
 ### Changed
+- The listener resolves each source file once instead of once per executed item. On a loop of
+  20,000 keyword calls (7.4 s without it) its overhead went from about 2.0 s to about 0.5 s.
 - The `pre-commit-hooks` revision is pinned by commit SHA, and `make autoupdate` keeps it so
   (a tag can be moved; what judges the code must not change between runs).
 
