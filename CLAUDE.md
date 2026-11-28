@@ -17,6 +17,9 @@ What the tool does and how to use it: [README.md](README.md). Targets and CI set
    developer. Do not add a CI step that is not a target.
 5. **Pin what judges the code.** Linters, formatters and base images are pinned (the image by
    digest); a verdict that changes between rebuilds is worse than no verdict.
+   One input is deliberately not pinned: `apt-get upgrade` in `docker/Dockerfile.dev` takes the
+   Debian security fixes on every rebuild, because the Trivy audit in `make check` fails on a
+   fixable HIGH or CRITICAL finding in an aged base image. Everything else is locked.
 6. **State what was not run.** If a path could not be exercised (a GitHub runner, a Robot
    version other than 7.5.1), say so rather than implying it works.
 
