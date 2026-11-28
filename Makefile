@@ -95,9 +95,9 @@ test-parallel: example-run ## SLOWER: the example under pabot; its combined cove
 		cmp results/robotcov.json results-parallel/robotcov.json && echo "parallel == serial"'
 
 # Robot x Python cells the unit tests must pass on: the oldest and newest Robot on the oldest
-# and newest Python, the releases in between on one Python. The supported range in
-# pyproject.toml and the README is whatever passes here.
-MATRIX := 7.0.1:3.11 7.0.1:3.14 7.1.1:3.13 7.2.2:3.13 7.3.2:3.12 7.3.2:3.13 7.4.2:3.13 7.5.1:3.11 7.5.1:3.14
+# Python and the two newest, the releases in between on one Python. The supported range in
+# pyproject.toml and the README is whatever passes here (tests/unit/test_docs.py checks both).
+MATRIX := 7.0.1:3.11 7.0.1:3.14 7.0.1:3.15 7.1.1:3.13 7.2.2:3.13 7.3.2:3.12 7.3.2:3.13 7.4.2:3.13 7.5.1:3.11 7.5.1:3.14 7.5.1:3.15
 
 # One cell: make test-cell RF=7.2.2 PY=3.13. Isolated: the project and a pinned Robot in a
 # throwaway environment, so nothing of the locked dev environment leaks in.

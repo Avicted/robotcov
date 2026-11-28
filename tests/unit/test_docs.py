@@ -1,6 +1,7 @@
 """The Robot x Python pairs the README claims are the ones `make test-matrix` runs."""
 
 import re
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -9,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SUPPORTED = {
     ("7.0.1", "3.11"),
     ("7.0.1", "3.14"),
+    ("7.0.1", "3.15"),
     ("7.1.1", "3.13"),
     ("7.2.2", "3.13"),
     ("7.3.2", "3.12"),
@@ -16,6 +18,7 @@ SUPPORTED = {
     ("7.4.2", "3.13"),
     ("7.5.1", "3.11"),
     ("7.5.1", "3.14"),
+    ("7.5.1", "3.15"),
 }
 
 
@@ -43,3 +46,14 @@ def test_makefile_matrix_is_the_supported_set() -> None:
 
 def test_readme_table_is_the_supported_set() -> None:
     assert readme_table() == SUPPORTED
+
+
+def test_pyproject_classifiers_are_the_supported_pythons() -> None:
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    declared = {
+        c.rsplit(" :: ", 1)[1]
+        for c in project["classifiers"]
+        if c.startswith("Programming Language :: Python :: 3.")
+    }
+    assert declared == {python for _, python in SUPPORTED}
+    assert project["requires-python"] == f">={min(declared)}"

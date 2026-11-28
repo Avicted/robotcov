@@ -152,10 +152,10 @@ These Robot Framework x Python pairs pass the unit tests in CI; nothing outside 
 
 | Robot Framework | Python |
 |---|---|
-| 7.0.1 | 3.11, 3.14 |
+| 7.0.1 | 3.11, 3.14, 3.15 |
 | 7.1.1, 7.2.2, 7.4.2 | 3.13 |
 | 7.3.2 | 3.12, 3.13 |
-| 7.5.1 | 3.11, 3.14 |
+| 7.5.1 | 3.11, 3.14, 3.15 |
 
 `GROUP` blocks need Robot 7.2; on 7.0 and 7.1 no file can contain one.
 
