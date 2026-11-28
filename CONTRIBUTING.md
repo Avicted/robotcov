@@ -40,13 +40,17 @@ Hooks and PR checks live in `Makefile.pre-commit` (included by the `Makefile`):
 | I want to... | Run |
 |---|---|
 | run every hook on every file | `make pre-commit-run` |
-| run the hooks on what a PR holds | `make pre-commit-pr-run FROM_REF=origin/master` |
-| check commit subjects (Conventional Commits) | `make commit-check FROM_REF=origin/master` |
+| run the hooks on what a PR holds | `make pre-commit-pr-run` |
+| check commit subjects (Conventional Commits) | `make commit-check` |
 | scan the tree and history for secrets | `make secrets` |
 | bump the hook revisions | `make autoupdate` |
 | remove the git hooks | `make unhook` |
 
-Before pushing a branch for review: `make pre-commit-pr-run commit-check FROM_REF=master`.
+Both PR targets look at the range `FROM_REF..TO_REF`, by default `origin/master..HEAD`: what a PR
+from your branch holds. Override either end on the command line or in the environment, for
+example `make commit-check FROM_REF=origin/release TO_REF=my-branch`.
+
+Before pushing a branch for review: `make pre-commit-pr-run commit-check`.
 
 ## The example suite
 

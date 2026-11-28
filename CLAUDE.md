@@ -44,4 +44,4 @@ What the tool does and how to use it: [README.md](README.md). Targets and CI set
 | anything | `make check` (the pre-push hook runs it; commit hooks run `prek` in Docker) |
 | a hook or Dockerfile change | `make pre-commit-run` |
 | the workflow | `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint` |
-| reviewing a branch | `make pre-commit-pr-run commit-check FROM_REF=master` |
+| reviewing a branch | `make pre-commit-pr-run commit-check` (`FROM_REF`/`TO_REF` default to `origin/master`/`HEAD`) |
