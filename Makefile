@@ -205,7 +205,7 @@ sbom: dev-image ## CycloneDX SBOM of the dev image into sbom.cdx.json
 clean: ## Remove caches and generated reports (keeps the image)
 	rm -rf .mypy_cache .ruff_cache .pytest_cache .coverage .coverage.* .coverage-robot* htmlcov htmlcov-robot \
 		htmlcov-robot-python coverage.xml coverage-robot.xml robotcov.xml robotcov.json \
-		.robotcov .robotcov-parallel results results-parallel dist
+		.robotcov .robotcov-parallel results results-parallel dist .pabotsuitenames sbom.cdx.json
 
 ##@ Help
 
