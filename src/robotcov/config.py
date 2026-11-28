@@ -5,7 +5,8 @@
 from __future__ import annotations
 
 import tomllib
-from dataclasses import dataclass, field, fields
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -26,13 +27,39 @@ class Config:
     data_dir: str = DATA_DIR
 
 
+def _strings(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(v, str) for v in value)
+
+
+def _number(value: Any) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)  # True is an int
+
+
+# key -> (is this value right?, what the message says it should be). One per Config field:
+# without it `source = "tests"` would be read as the directories t, e, s, t, s.
+CHECKS: dict[str, tuple[Callable[[Any], bool], str]] = {
+    "source": (_strings, "a list of strings"),
+    "omit": (_strings, "a list of strings"),
+    "include_test_files": (lambda v: isinstance(v, bool), "true or false"),
+    "fail_under": (_number, "a number"),
+    "data_dir": (lambda v: isinstance(v, str), "a string"),
+}
+
+
 def load(directory: Path) -> Config:
     path = directory / "pyproject.toml"
     if not path.is_file():
         return Config()
-    raw: dict[str, Any] = tomllib.loads(path.read_text()).get("tool", {}).get("robotcov", {})
-    known = {f.name for f in fields(Config)}
-    unknown = sorted(set(raw) - known)
+    raw: Any = tomllib.loads(path.read_text()).get("tool", {}).get("robotcov", {})
+    if not isinstance(raw, dict):
+        raise ValueError(f"{path}: [tool.robotcov] must be a table")
+    unknown = sorted(set(raw) - CHECKS.keys())
     if unknown:
         raise ValueError(f"{path}: unknown [tool.robotcov] keys: {', '.join(unknown)}")
+    for key, value in raw.items():
+        ok, wanted = CHECKS[key]
+        if not ok(value):
+            raise ValueError(f"{path}: [tool.robotcov] {key} must be {wanted}, not {value!r}")
+    if "fail_under" in raw:
+        raw["fail_under"] = float(raw["fail_under"])  # TOML's `80` is an int
     return Config(**raw)
