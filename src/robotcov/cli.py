@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -31,8 +32,9 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--append", action="store_true", help="keep earlier data files")
     run.add_argument(
         "--runner",
-        default=f"{sys.executable} -m robot",
-        help="the command to run, e.g. 'pabot --processes 4' (default: python -m robot)",
+        default=None,
+        help="the command to run, split like a shell would, e.g. 'pabot --processes 4' "
+        "(default: python -m robot)",
     )
     run.add_argument(
         "--python",
@@ -57,12 +59,14 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _run(args: argparse.Namespace, data_dir: Path) -> int:
-    robot_args = [a for a in args.robot_args if a != "--"]
+    robot_args = list(args.robot_args)
+    if robot_args[:1] == ["--"]:  # only the separator; a later `--` belongs to robot
+        robot_args = robot_args[1:]
     if not args.append:
         for old in data_dir.glob("data.*.json"):
             old.unlink()
     env = {**os.environ, "ROBOTCOV_DIR": str(data_dir.resolve())}
-    runner = args.runner.split()
+    runner = shlex.split(args.runner) if args.runner else [sys.executable, "-m", "robot"]
     if args.python:
         if runner[1:2] != ["-m"]:
             print(

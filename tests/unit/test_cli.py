@@ -76,6 +76,24 @@ def test_python_wraps_the_runner_in_coverage(
     assert main([*d, "run", "--python", "--runner", "pabot", "--", "tests"]) == 1
 
 
+def test_runner_is_split_like_a_shell(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[list[str]] = []
+    monkeypatch.setattr("subprocess.call", lambda cmd, env: calls.append(cmd) or 0)
+    d = ["--data-dir", str(tmp_path)]
+    runner = "'/opt/My Projects/venv/bin/python' -m robot"
+    assert main([*d, "run", "--runner", runner, "--", "tests"]) == 0
+    assert calls[0][:3] == ["/opt/My Projects/venv/bin/python", "-m", "robot"]
+
+
+def test_only_the_first_double_dash_is_the_separator(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[list[str]] = []
+    monkeypatch.setattr("subprocess.call", lambda cmd, env: calls.append(cmd) or 0)
+    assert main(["--data-dir", str(tmp_path), "run", "--", "--variable", "X:--", "--", "t"]) == 0
+    assert calls[0][-4:] == ["--variable", "X:--", "--", "t"]
+
+
 def test_report_without_data_is_an_error(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
