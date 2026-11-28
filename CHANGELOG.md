@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 - A truncated, hand-edited or foreign data file makes `report` and `combine` print
   `robotcov: <file>: <reason>` and exit 1, instead of a traceback. Nothing is deleted.
+- `robotcov combine` deletes only the data files it merged: a file written by a parallel process
+  while it ran (it used to be listed after the merge) is kept for the next `combine`.
 - `[tool.robotcov]` values are type-checked: `source = "tests"` (read as five one-letter
   directories) and `fail_under = "80"` (a traceback) now stop with a message naming the key.
 - The HTML report names its pages from `[A-Za-z0-9._-]` only and caps the readable part at 100

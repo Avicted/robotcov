@@ -84,10 +84,20 @@ def write(data: CoverageData, directory: Path) -> Path:
     return path
 
 
+def data_files(directory: Path) -> list[Path]:
+    """The data files in ``directory`` now. A run that ends later adds a file this list lacks."""
+    return sorted(directory.glob("data.*.json"))
+
+
 def combine(directory: Path) -> CoverageData:
     """Merge every data file in ``directory``; a file that cannot be read raises DataFileError."""
+    return merge(data_files(directory))
+
+
+def merge(paths: list[Path]) -> CoverageData:
+    """Merge exactly these data files, so a caller can delete exactly what it merged."""
     merged = CoverageData()
-    for path in sorted(directory.glob("data.*.json")):
+    for path in paths:
         try:
             merged.update(CoverageData.from_json(json.loads(path.read_text())))
         except (OSError, ValueError, KeyError, TypeError) as e:

@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from robotcov.cli import main
+from robotcov.data import CoverageData, combine, write
 
 QUIET = ["--output", "NONE", "--log", "NONE", "--report", "NONE"]
 
@@ -69,6 +70,30 @@ def test_a_failed_combine_keeps_the_data(in_flow: Path, tmp_path: Path) -> None:
         with pytest.raises(OSError):
             main(["--data-dir", str(d), "combine"])
     assert {p.name: p.read_text() for p in d.glob("data.*.json")} == before
+
+
+def test_combine_keeps_a_data_file_that_arrives_while_it_runs(
+    in_flow: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A process of a parallel run can end at any moment; a file not merged is not deleted."""
+    d = tmp_path / "d"
+    main(["--data-dir", str(d), "run", "--", *QUIET, "suite.robot"])
+    late = CoverageData()
+    late.add_line("/late.resource", 7)
+    late_path: list[Path] = []
+    real = CoverageData.from_json
+
+    def from_json(raw: dict[str, object]) -> CoverageData:
+        if not late_path:  # a process finishes after combine has read the first file
+            late_path.append(write(late, d))
+        return real(raw)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(CoverageData, "from_json", staticmethod(from_json))
+    assert main(["--data-dir", str(d), "combine"]) == 0
+    monkeypatch.undo()
+    assert late_path[0].is_file(), "the late file was deleted without being merged"
+    assert len(list(d.glob("data.*.json"))) == 2  # the merged file, and the late one
+    assert combine(d).lines["/late.resource"] == {7}
 
 
 @pytest.mark.parametrize("command", [["report"], ["combine"]])

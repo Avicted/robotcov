@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from robotcov import __version__, cobertura, config, htmlreport, report
-from robotcov.data import DataFileError, combine, write
+from robotcov.data import DataFileError, combine, data_files, merge, write
 from robotcov.model import analyze_file, find_robot_files
 
 FORMATS = ("term", "html", "xml", "json")
@@ -80,10 +80,12 @@ def _run(args: argparse.Namespace, data_dir: Path) -> int:
 
 
 def _combine(args: argparse.Namespace, data_dir: Path) -> int:
-    merged = combine(data_dir)
+    # One listing, used for both the merge and the delete: a file that appears while this runs
+    # (a parallel process finishing) is in neither, and is kept for the next combine.
+    olds = data_files(data_dir)
+    merged = merge(olds)
     for path in args.paths:
         merged.update(combine(path))
-    olds = list(data_dir.glob("data.*.json"))
     write(merged, data_dir)  # first: if this fails, nothing has been deleted
     for old in olds:
         old.unlink()
