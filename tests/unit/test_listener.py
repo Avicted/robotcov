@@ -89,3 +89,27 @@ def test_only_the_keywords_of_the_selected_test(tmp_path: Path, test: str, expec
     flow = FIXTURES / "flow"
     run(flow / "suite.robot", tmp_path, test=[test])
     assert rel(combine(tmp_path).keywords, flow) == {"flow.resource": expected}
+
+
+def test_a_long_loop_holds_each_event_once(tmp_path: Path) -> None:
+    suite = tmp_path / "loop.robot"
+    suite.write_text(
+        "*** Test Cases ***\nT\n    Spin\n\n*** Keywords ***\nSpin\n"
+        "    FOR    ${i}    IN RANGE    3000\n        Log    ${i}\n    END\n"
+    )
+    listener = Listener(str(tmp_path / "d"))
+    biggest = 0
+    pop = Listener._pop
+
+    def watching(self: Listener, status: str) -> None:
+        nonlocal biggest
+        biggest = max(biggest, max((len(f) for f in self._frames), default=0))
+        pop(self, status)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(Listener, "_pop", watching)
+        robot.run(
+            suite, listener=listener, output=None, log=None, report=None, stdout=io.StringIO()
+        )
+    assert biggest < 20  # a list would hold about 6000 events here
+    assert rel(listener.data.lines, tmp_path)["loop.robot"] == {7, 8}

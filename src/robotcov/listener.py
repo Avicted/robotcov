@@ -5,7 +5,8 @@
 Robot reports an item that did not run (an untaken IF branch, everything after a failure,
 the rest of a failed keyword) with the status NOT RUN, and it still calls the listener for it. So
 nothing is recorded straight into the data: every item opens a frame, events go into the
-innermost frame, and a frame is merged into its parent only if its item did run.
+innermost frame (a set, so a loop of a million iterations holds each event once), and a frame
+is merged into its parent only if its item did run.
 
 That also settles the cases where a reached statement reports NOT RUN: an inline IF whose
 condition is false, and a FOR over an empty list. The statement itself is recorded in the
@@ -47,7 +48,7 @@ class Listener:
     def __init__(self, directory: str | None = None) -> None:
         self.directory = Path(directory or os.environ.get("ROBOTCOV_DIR") or DATA_DIR)
         self.data = CoverageData()
-        self._frames: list[list[Event]] = []
+        self._frames: list[set[Event]] = []
         self._dry_run = False
 
     def start_suite(self, data: Any, result: Any) -> None:
@@ -60,11 +61,11 @@ class Listener:
         if source is None:
             return
         if self._frames:
-            self._frames[-1].append((kind, source, value))
+            self._frames[-1].add((kind, source, value))
         else:
-            self._commit([(kind, source, value)])
+            self._commit({(kind, source, value)})
 
-    def _commit(self, events: list[Event]) -> None:
+    def _commit(self, events: set[Event]) -> None:
         for kind, source, value in events:
             if kind == "keyword":
                 self.data.add_keyword(source, value)
@@ -78,14 +79,14 @@ class Listener:
         if status == NOT_RUN:
             return
         if self._frames:
-            self._frames[-1].extend(events)
+            self._frames[-1].update(events)
         else:
             self._commit(events)
 
     # User keywords --------------------------------------------------------------------
 
     def start_user_keyword(self, data: Any, implementation: Any, result: Any) -> None:
-        self._frames.append([])
+        self._frames.append(set())
         lineno = implementation.lineno
         if implementation.source and lineno:
             self._event("keyword", str(Path(implementation.source).resolve()), lineno)
@@ -97,7 +98,7 @@ class Listener:
 
     def start_body_item(self, data: Any, result: Any) -> None:
         if data.type not in _CONTAINERS:
-            self._frames.append([])
+            self._frames.append(set())
 
     def end_body_item(self, data: Any, result: Any) -> None:
         if data.type in _CONTAINERS:
