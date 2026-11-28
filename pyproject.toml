@@ -47,6 +47,12 @@ dev = [
 [tool.hatch.build.targets.wheel]
 packages = ["src/robotcov"]
 
+# An allowlist: hatchling would otherwise ship every file git tracks (CLAUDE.md, .github, the
+# Makefile, ...). The tests are left out on purpose: they read the Makefile, the README and
+# tools/, so they cannot run from an sdist. tools/check_dist.py fails the build on anything else.
+[tool.hatch.build.targets.sdist]
+include = ["/src/robotcov", "/LICENSE", "/README.md", "/CHANGELOG.md", "/pyproject.toml"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
