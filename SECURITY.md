@@ -21,8 +21,13 @@ not run anything.
 * Everything runs in one Docker image whose base image and tools are pinned by digest.
 * `make check` (the pre-push hook, and CI) audits the locked Python dependencies (`pip-audit`)
   and the image (Trivy, fixable HIGH and CRITICAL). `make sbom` writes a CycloneDX SBOM.
-* GitHub Actions are pinned by commit SHA; Dependabot proposes updates weekly.
+* GitHub Actions are pinned by commit SHA, and the repository setting "require actions pinned to
+  a full-length commit SHA" enforces it; Dependabot proposes updates weekly.
 * gitleaks scans every commit.
+* A ruleset stops force pushes to `master` and its deletion. The maintainer can still push to
+  it directly, guarded by the pre-push `make check`; contributions come as pull requests, which
+  CI checks.
+* Private vulnerability reporting is on (see above).
 * Accepted findings live in `.trivyignore.yaml`, scoped to one file, with a reason and an
   expiry date after which the audit fails again.
 
@@ -34,8 +39,8 @@ user's rights, which is not safe for a public repository.
 
 ## Known limitations
 
-* GitHub does not offer branch protection for private repositories on the Free plan, so
-  nothing but the maintainer's pre-push hook stops a bad push to `master`.
+* The ruleset does not require pull requests or a green CI run for the maintainer's own pushes
+  to `master`: only the pre-push hook does.
 * The `gitleaks` binary in the image (v8.30.1, the latest release) has known Go standard
   library findings that no release fixes yet. They are accepted until 2027-01-31, as explained
   in `.trivyignore.yaml`.
