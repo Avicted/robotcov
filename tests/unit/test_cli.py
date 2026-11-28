@@ -71,6 +71,24 @@ def test_a_failed_combine_keeps_the_data(in_flow: Path, tmp_path: Path) -> None:
     assert {p.name: p.read_text() for p in d.glob("data.*.json")} == before
 
 
+@pytest.mark.parametrize("command", [["report"], ["combine"]])
+def test_a_bad_data_file_is_an_error_not_a_traceback(
+    in_flow: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], command: list[str]
+) -> None:
+    d = tmp_path / "d"
+    main(["--data-dir", str(d), "run", "--", *QUIET, "suite.robot"])
+    good = {p.name: p.read_text() for p in d.glob("data.*.json")}
+    bad = d / "data.host.1.deadbeef.json"
+    bad.write_text('{"version": 1, "keywords": {}')
+    capsys.readouterr()
+    assert main(["--data-dir", str(d), *command]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith(f"robotcov: {bad}: ")
+    assert "Traceback" not in err
+    # nothing was deleted or merged: the good file is still there, untouched
+    assert {p.name: p.read_text() for p in d.glob("data.*.json") if p != bad} == good
+
+
 def test_report_skips_and_names_a_file_it_cannot_read(
     in_flow: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

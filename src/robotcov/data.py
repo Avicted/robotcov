@@ -22,6 +22,10 @@ DATA_DIR = ".robotcov"
 FORMAT_VERSION = 1
 
 
+class DataFileError(ValueError):
+    """A data file that cannot be read: truncated, from another version, not ours."""
+
+
 @dataclass
 class CoverageData:
     """Executed keywords, lines and branch outcomes, keyed by absolute source path."""
@@ -58,6 +62,8 @@ class CoverageData:
 
     @classmethod
     def from_json(cls, raw: dict[str, Any]) -> CoverageData:
+        if not isinstance(raw, dict):
+            raise ValueError("not a robotcov data file: the top level is not an object")
         if raw.get("version") != FORMAT_VERSION:
             raise ValueError(f"unsupported robotcov data version: {raw.get('version')!r}")
         return cls(
@@ -79,8 +85,14 @@ def write(data: CoverageData, directory: Path) -> Path:
 
 
 def combine(directory: Path) -> CoverageData:
-    """Merge every data file in ``directory``."""
+    """Merge every data file in ``directory``; a file that cannot be read raises DataFileError."""
     merged = CoverageData()
     for path in sorted(directory.glob("data.*.json")):
-        merged.update(CoverageData.from_json(json.loads(path.read_text())))
+        try:
+            merged.update(CoverageData.from_json(json.loads(path.read_text())))
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            # json.JSONDecodeError and UnicodeDecodeError are ValueErrors; a missing key or a
+            # value of the wrong type (a hand-edited or half-written file) is not.
+            reason = f"missing {e}" if isinstance(e, KeyError) else str(e)
+            raise DataFileError(f"{path}: {reason}") from e
     return merged

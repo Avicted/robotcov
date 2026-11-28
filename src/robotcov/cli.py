@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from robotcov import __version__, cobertura, config, htmlreport, report
-from robotcov.data import combine, write
+from robotcov.data import DataFileError, combine, write
 from robotcov.model import analyze_file, find_robot_files
 
 FORMATS = ("term", "html", "xml", "json")
@@ -146,9 +146,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     data_dir = Path(args.data_dir or os.environ.get("ROBOTCOV_DIR") or cfg.data_dir)
     if args.command == "run":
         return _run(args, data_dir)
-    if args.command == "combine":
-        return _combine(args, data_dir)
-    return _report(args, cfg, data_dir)
+    try:
+        if args.command == "combine":
+            return _combine(args, data_dir)
+        return _report(args, cfg, data_dir)
+    except DataFileError as e:
+        print(f"robotcov: {e}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":  # pragma: no cover

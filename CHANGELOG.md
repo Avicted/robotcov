@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- A truncated, hand-edited or foreign data file makes `report` and `combine` print
+  `robotcov: <file>: <reason>` and exit 1, instead of a traceback. Nothing is deleted.
+- The sdist ships the package, `LICENSE`, `README.md`, `CHANGELOG.md` and `pyproject.toml` only
+  (it carried the whole repository: `CLAUDE.md`, `.github/`, the Makefile, ...).
+
 ## [0.1.0] - 2026-11-28
 
 ### Added
