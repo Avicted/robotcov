@@ -3,8 +3,10 @@
 """The file edits and checks of a release; `make new-version` and `make release` call this.
 
     release.py latest [TAG ...]            the latest vX.Y.Z of the tags (or nothing)
-    release.py bump KIND [--base vX.Y.Z]   edit the version files and the CHANGELOG
-    release.py check TAG                   TAG, pyproject, __version__ and CHANGELOG agree
+    release.py bump KIND [--base vX.Y.Z]   edit the version files, the README's install tag
+                                           and the CHANGELOG
+    release.py check TAG                   TAG, pyproject, __version__, CHANGELOG and the
+                                           README's install tag agree
     release.py notes TAG                   the CHANGELOG section of TAG, for the release page
 
 No dependencies: it runs before anything is installed, and in the image.
@@ -22,6 +24,8 @@ ROOT = Path(__file__).resolve().parents[1]
 KINDS = ("major", "minor", "patch")
 _TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 _VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+# The install lines of the README: `pip install git+https://github.com/.../robotcov@vX.Y.Z`.
+_README_TAG = re.compile(r"robotcov@v\d+\.\d+\.\d+")
 
 
 class ReleaseError(Exception):
@@ -52,21 +56,32 @@ def latest_tag(tags: list[str]) -> str | None:
     return max(versions)[1] if versions else None
 
 
-def _replace_once(path: Path, pattern: str, replacement: str) -> None:
-    text = path.read_text()
-    new, count = re.subn(pattern, replacement, text, flags=re.MULTILINE)
-    if count != 1:
-        raise ReleaseError(f"{path}: expected one match of {pattern!r}, found {count}")
-    path.write_text(new)
+def _substituted(path: Path, pattern: str, replacement: str, *, several: bool = False) -> str:
+    """path's text with pattern replaced; raises unless it matches once (several: at least once)."""
+    new, count = re.subn(pattern, replacement, path.read_text(), flags=re.MULTILINE)
+    if count < 1 or (count != 1 and not several):
+        wanted = "a match" if several else "one match"
+        raise ReleaseError(f"{path}: expected {wanted} of {pattern!r}, found {count}")
+    return new
 
 
 def set_version(root: Path, version: str) -> None:
-    _replace_once(root / "pyproject.toml", r'^version = "[^"]*"$', f'version = "{version}"')
-    _replace_once(
-        root / "src/robotcov/__init__.py",
-        r'^__version__ = "[^"]*"$',
-        f'__version__ = "{version}"',
-    )
+    """Version in pyproject and __version__, and the tag the README installs. All or nothing."""
+    edits = {
+        root / "pyproject.toml": _substituted(
+            root / "pyproject.toml", r'^version = "[^"]*"$', f'version = "{version}"'
+        ),
+        root / "src/robotcov/__init__.py": _substituted(
+            root / "src/robotcov/__init__.py",
+            r'^__version__ = "[^"]*"$',
+            f'__version__ = "{version}"',
+        ),
+        root / "README.md": _substituted(
+            root / "README.md", _README_TAG.pattern, f"robotcov@v{version}", several=True
+        ),
+    }
+    for path, text in edits.items():
+        path.write_text(text)
 
 
 def read_version(root: Path) -> tuple[str, str]:
@@ -121,6 +136,10 @@ def check(root: Path, tag: str) -> str:
             f"tag {tag}, but pyproject.toml says {declared} and __version__ says {in_code}"
         )
     notes((root / "CHANGELOG.md").read_text(), version)
+    installs = set(_README_TAG.findall((root / "README.md").read_text()))
+    if installs != {f"robotcov@{tag}"}:
+        named = ", ".join(sorted(installs)) or "no tag"
+        raise ReleaseError(f"tag {tag}, but README.md installs {named}")
     return version
 
 

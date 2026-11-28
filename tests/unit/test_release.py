@@ -26,6 +26,15 @@ CHANGELOG = """\
 - The first thing.
 """
 
+README = """\
+# x
+
+    uv add --dev git+https://github.com/o/robotcov@v0.1.0
+    # or: pip install git+https://github.com/o/robotcov@v0.1.0
+
+Not a tag line: robotcov@main, and v0.1.0 alone.
+"""
+
 
 @pytest.fixture
 def tree(tmp_path: Path) -> Path:
@@ -33,6 +42,7 @@ def tree(tmp_path: Path) -> Path:
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "0.1.0"\n')
     (tmp_path / "src/robotcov/__init__.py").write_text('"""x"""\n__version__ = "0.1.0"\n')
     (tmp_path / "CHANGELOG.md").write_text(CHANGELOG)
+    (tmp_path / "README.md").write_text(README)
     return tmp_path
 
 
@@ -90,13 +100,40 @@ def test_notes_are_one_version_only() -> None:
         release.notes(CHANGELOG, "0.3.0")
 
 
-def test_bump_command_edits_all_three_files(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_bump_command_edits_all_four_files(tree: Path, capsys: pytest.CaptureFixture[str]) -> None:
     args = ["--root", str(tree), "bump", "minor", "--base", "v0.1.0", "--date", "2026-03-04"]
     assert release.main(args) == 0
     assert capsys.readouterr().out == "0.2.0\n"
     assert release.read_version(tree) == ("0.2.0", "0.2.0")
     assert "## [0.2.0] - 2026-03-04" in (tree / "CHANGELOG.md").read_text()
     assert release.main(["--root", str(tree), "check", "v0.2.0"]) == 0
+
+
+def test_bump_rewrites_both_install_lines_and_nothing_else_in_the_readme(tree: Path) -> None:
+    release.set_version(tree, "0.2.0")
+    new = (tree / "README.md").read_text()
+    assert new.count("robotcov@v0.2.0") == 2
+    assert "v0.1.0" not in new.replace("and v0.1.0 alone", "")  # the prose is left as it was
+    assert "robotcov@main, and v0.1.0 alone." in new
+
+
+def test_a_readme_without_an_install_tag_refuses_the_bump_and_changes_nothing(tree: Path) -> None:
+    (tree / "README.md").write_text("# x\n\nInstall it somehow.\n")
+    before = {p: p.read_text() for p in tree.rglob("*") if p.is_file()}
+    args = ["--root", str(tree), "bump", "patch", "--base", "v0.1.0", "--date", "2026-03-04"]
+    assert release.main(args) == 1
+    assert {p: p.read_text() for p in tree.rglob("*") if p.is_file()} == before
+
+
+def test_check_rejects_a_readme_that_installs_another_tag(tree: Path) -> None:
+    assert release.check(tree, "v0.1.0") == "0.1.0"
+    stale = README.replace("robotcov@v0.1.0\n    #", "robotcov@v0.0.9\n    #")
+    (tree / "README.md").write_text(stale)
+    with pytest.raises(release.ReleaseError, match="README.md installs robotcov@v0.0.9, "):
+        release.check(tree, "v0.1.0")
+    (tree / "README.md").write_text("no install line\n")
+    with pytest.raises(release.ReleaseError, match="installs no tag"):
+        release.check(tree, "v0.1.0")
 
 
 def test_a_refused_bump_changes_nothing(tree: Path) -> None:
@@ -136,3 +173,5 @@ def test_this_repository_agrees_with_itself() -> None:
     from robotcov import __version__
 
     assert __version__ == declared
+    readme = (ROOT / "README.md").read_text()
+    assert set(release._README_TAG.findall(readme)) == {f"robotcov@v{declared}"}

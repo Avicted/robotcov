@@ -176,7 +176,7 @@ new-version: ## Next release: bump the version and CHANGELOG, lock, gate, commit
 	version=$$($(IN_IMAGE) python tools/release.py bump $(BUMP) --base "$$base") && \
 	tag="v$$version" && \
 	{ { $(LOCK) && $(GATE); } || { echo "release: $$tag failed; the edits are left in the tree (git checkout . undoes them)" >&2; exit 1; }; } && \
-	git add pyproject.toml src/robotcov/__init__.py CHANGELOG.md uv.lock && \
+	git add pyproject.toml src/robotcov/__init__.py README.md CHANGELOG.md uv.lock && \
 	git commit -q -m "chore(release): $$tag" && \
 	git tag -a "$$tag" -m "robotcov $$version" && \
 	echo "release: $$tag is committed and tagged here. To publish it:" && \

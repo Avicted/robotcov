@@ -24,8 +24,8 @@ on the [releases page](https://github.com/Avicted/robotcov/releases) has the whe
 their SHA-256 checksums.
 
 ```sh
-uv add --dev git+https://github.com/Avicted/robotcov@v0.1.0
-# or: pip install git+https://github.com/Avicted/robotcov@v0.1.0
+uv add --dev git+https://github.com/Avicted/robotcov@v0.1.1
+# or: pip install git+https://github.com/Avicted/robotcov@v0.1.1
 ```
 
 ## Quickstart

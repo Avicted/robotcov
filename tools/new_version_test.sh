@@ -18,6 +18,7 @@ cp "$root"/tools/release.py tools/
 printf '[project]\nversion = "0.0.0"\n' >pyproject.toml
 printf '__version__ = "0.0.0"\n' >src/robotcov/__init__.py
 printf 'lock\n' >uv.lock
+printf 'pip install git+https://github.com/o/robotcov@v0.0.0\n' >README.md
 printf '# Changelog\n\n## [Unreleased]\n\n### Added\n- First.\n' >CHANGELOG.md
 git init -q -b master . && git config user.name t && git config user.email t@example.com
 git add -A && git commit -q -m "chore: start"
@@ -63,6 +64,8 @@ check "commit subject" test "$(git log -1 --format=%s)" = "chore(release): v0.1.
 check "pyproject version" grep -q 'version = "0.1.0"' pyproject.toml
 check "__version__" grep -q '__version__ = "0.1.0"' src/robotcov/__init__.py
 check "CHANGELOG cut" grep -q '^## \[0.1.0\] - [0-9-]*$' CHANGELOG.md
+check "README install tag" grep -q 'robotcov@v0.1.0$' README.md
+check "README is in the release commit" sh -c 'git show --name-only --format= HEAD | grep -qx README.md'
 check "everything is committed" test -z "$(git status --porcelain)"
 
 expect "a release without notes is refused" refuse patch
@@ -83,6 +86,7 @@ git commit -qam "docs: a note"
 expect "a patch release after a note" ok patch
 check "tag v0.1.1" test "$(git tag | sort | tr '\n' ' ')" = "v0.1.0 v0.1.1 "
 check "version 0.1.1" grep -q 'version = "0.1.1"' pyproject.toml
+check "README install tag follows" grep -q 'robotcov@v0.1.1$' README.md
 
 expect "a major release after another note" refuse major
 [ $fail = 0 ] && echo "ok   make new-version"

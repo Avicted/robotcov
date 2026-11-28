@@ -76,13 +76,13 @@ git push origin master v0.2.0
 
 `make new-version` works out the next version from the latest `vX.Y.Z` tag (none yet: the first
 `minor` is 0.1.0), then in order: refuses unless you are on `master` with a clean tree; sets the
-version in `pyproject.toml` and `src/robotcov/__init__.py`; turns `[Unreleased]` into a dated
+version in `pyproject.toml` and `src/robotcov/__init__.py` and the tag the README installs; turns `[Unreleased]` into a dated
 section (and refuses if it is empty: a release needs notes); runs `uv lock`; runs `make check`;
 commits `chore(release): vX.Y.Z` and creates the annotated tag. If anything fails, nothing is
 committed and the edits stay in the tree (`git checkout .` undoes them). It never pushes.
 
 Pushing the tag starts `.github/workflows/release.yml` on a GitHub-hosted runner: it checks that
-the tag, both version files and the CHANGELOG agree, runs the whole gate, builds, writes
+the tag, both version files, the README's install tag and the CHANGELOG agree, runs the whole gate, builds, writes
 `SHA256SUMS` and the release notes, and creates the release (`make release`, then
 `make release-publish`, which also refuses a tag that is not on `master`).
 `make release TAG=vX.Y.Z` does the first half locally. The release carries the checksums but no
