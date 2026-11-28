@@ -160,6 +160,13 @@ These Robot Framework x Python pairs pass the unit tests in CI; nothing outside 
 * `IF a  K1  ELSE IF b  K2  ELSE IF c  K3` on one line counts its `ELSE IF` outcomes once.
 * Template tests and `[Template]` bodies are not analysed.
 * The line a statement runs on is its first line; `...` continuation lines are not statements.
+* A process writes its data when Robot closes the listener at the end of the run. A process that
+  is killed (a timeout, a worker pabot stops) loses what it had recorded.
+* Data files hold absolute paths and `report` matches them as they are, so shards from a CI matrix
+  combine only if they ran from the same checkout path. There is no path remapping yet; `report`
+  warns when none of the measured files appears in the data.
+* Only Linux has been run. Windows and macOS are untested, and so are suites much larger than the
+  example; there are no performance figures.
 
 ## Contributing
 
