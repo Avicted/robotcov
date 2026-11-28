@@ -38,6 +38,14 @@ robotcov report             # terminal table
 Everything after `--` is passed to `robot` unchanged. To use the listener without the wrapper:
 `robot --listener robotcov.Listener tests/` (data goes to `$ROBOTCOV_DIR`, default `.robotcov/`).
 
+Each `robotcov run` starts fresh: it deletes the data files of earlier runs first. To add several
+runs into one report, give every one but the first `--append`:
+
+```sh
+robotcov run -- tests/smoke
+robotcov run --append -- tests/regression
+```
+
 Other report formats, and a gate for CI:
 
 ```sh
@@ -52,6 +60,9 @@ robotcov report --format html --format xml --format json --fail-under 80
 | `json` | `robotcov.json` | scripts |
 
 `--fail-under N` exits with status 2 when the total is below N%.
+
+Data and reports are build output: add `.robotcov/`, `htmlcov-robot/`, `robotcov.xml` and
+`robotcov.json` to your `.gitignore`.
 
 ## What is measured
 
@@ -128,6 +139,9 @@ Debug Dump
 
 ## Python libraries too
 
+robotcov installs only Robot Framework. For this you also need coverage.py
+(`pip install coverage`, or `uv add --dev coverage`):
+
 ```sh
 robotcov run --python -- tests/
 coverage combine && coverage report
@@ -137,6 +151,8 @@ coverage combine && coverage report
 is set in your coverage config (`source = ...`).
 
 ## Parallel runs and CI shards
+
+The runner is yours to install; for pabot that is `pip install robotframework-pabot`.
 
 ```sh
 robotcov run --runner "python -m pabot.pabot --processes 4" -- tests/
