@@ -39,7 +39,7 @@ def test_test_files_are_recorded_too(tmp_path: Path) -> None:
     flow = FIXTURES / "flow"
     run(flow / "suite.robot", tmp_path)
     # Filtering to the files a project cares about is the report's job.
-    assert rel(combine(tmp_path).lines, flow)["suite.robot"] == {7, 10}
+    assert rel(combine(tmp_path).lines, flow)["suite.robot"] == {6, 7, 10}
 
 
 def test_an_error_in_one_item_does_not_unbalance_the_frames(
@@ -112,4 +112,28 @@ def test_a_long_loop_holds_each_event_once(tmp_path: Path) -> None:
             suite, listener=listener, output=None, log=None, report=None, stdout=io.StringIO()
         )
     assert biggest < 20  # a list would hold about 6000 events here
-    assert rel(listener.data.lines, tmp_path)["loop.robot"] == {7, 8}
+    assert rel(listener.data.lines, tmp_path)["loop.robot"] == {3, 7, 8}
+
+
+def test_the_line_of_a_user_keyword_call_counts_only_if_it_ran(tmp_path: Path) -> None:
+    # Probed on Robot 7.5.1: a listener with start/end_user_keyword is not given the call
+    # through end_body_item, so the call line must come from end_user_keyword.
+    suite = tmp_path / "nested.robot"
+    suite.write_text(
+        "*** Test Cases ***\n"  # 1
+        "T\n"  # 2
+        "    Outer\n"  # 3: ran
+        "\n"  # 4
+        "*** Keywords ***\n"  # 5
+        "Outer\n"  # 6
+        "    Inner\n"  # 7: ran
+        "    Fail    stop\n"  # 8: ran, and fails
+        "    Inner\n"  # 9: NOT RUN, after the failure
+        "\n"  # 10
+        "Inner\n"  # 11
+        "    Log    y\n"  # 12: ran
+    )
+    run(suite, tmp_path / "d")
+    data = combine(tmp_path / "d")
+    assert rel(data.lines, tmp_path)["nested.robot"] == {3, 7, 8, 12}
+    assert rel(data.keywords, tmp_path)["nested.robot"] == {6, 11}

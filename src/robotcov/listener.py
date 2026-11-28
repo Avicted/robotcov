@@ -93,6 +93,10 @@ class Listener:
 
     def end_user_keyword(self, data: Any, implementation: Any, result: Any) -> None:
         self._pop(result.status)
+        # With this method implemented Robot reports the call through it and not through
+        # end_body_item, so the line that made the call is recorded here (`data` is the call).
+        if result.status != NOT_RUN and data.lineno:
+            self._event("line", _source(data), data.lineno)
 
     # Body items: statements, and the branches and iterations of control structures ----
 
