@@ -95,6 +95,9 @@ def _report(args: argparse.Namespace, cfg: config.Config, data_dir: Path) -> int
     sources = [Path(s) for s in (args.source or cfg.source)]
     include_tests = args.include_tests or cfg.include_test_files
     models = [analyze_file(p, include_tests) for p in find_robot_files(sources, cfg.omit)]
+    for m in models:
+        if m.error:
+            print(f"robotcov: skipped {m.path}: {m.error}", file=sys.stderr)
     if not any(data_dir.glob("data.*.json")):
         print(
             f"robotcov: no data files in {data_dir}: run `robotcov run` first, "

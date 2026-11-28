@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from robot.api import get_model, get_resource_model
+from robot.errors import DataError
 from robot.parsing.lexer.tokens import Token
 from robot.parsing.model import blocks, statements
 
@@ -61,6 +62,7 @@ class FileModel:
     keywords: list[KeywordInfo] = field(default_factory=list)
     lines: set[int] = field(default_factory=set)
     arcs: set[Arc] = field(default_factory=set)
+    error: str | None = None  # why the file could not be read; the model is then empty
 
 
 def _ignored(node: statements.Statement) -> bool:
@@ -157,7 +159,10 @@ class _Analyzer:
 def analyze_file(path: Path, include_tests: bool = False) -> FileModel:
     """The model of one .robot or .resource file. A file that does not parse is empty."""
     parse = get_resource_model if path.suffix == ".resource" else get_model
-    return _Analyzer(str(path), include_tests).file(parse(path))
+    try:
+        return _Analyzer(str(path), include_tests).file(parse(path))
+    except (DataError, OSError) as e:  # not UTF-8, unreadable, ...
+        return FileModel(str(path), error=str(e))
 
 
 def find_robot_files(roots: Sequence[Path], omit: Sequence[str] = ()) -> Iterator[Path]:

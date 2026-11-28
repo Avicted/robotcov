@@ -71,6 +71,17 @@ def test_a_failed_combine_keeps_the_data(in_flow: Path, tmp_path: Path) -> None:
     assert {p.name: p.read_text() for p in d.glob("data.*.json")} == before
 
 
+def test_report_skips_and_names_a_file_it_cannot_read(
+    in_flow: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    d = str(tmp_path / "d")
+    main(["--data-dir", d, "run", "--", *QUIET, "suite.robot"])
+    (tmp_path / "bad.resource").write_bytes(b"*** Keywords ***\nK\n    Log    caf\xe9\n")
+    capsys.readouterr()
+    assert main(["--data-dir", d, "report", "--source", str(tmp_path), "--source", "."]) == 0
+    assert "skipped" in capsys.readouterr().err
+
+
 def test_unknown_config_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / "pyproject.toml").write_text("[tool.robotcov]\nbogus = 1\n")
     monkeypatch.chdir(tmp_path)

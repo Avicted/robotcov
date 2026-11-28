@@ -159,3 +159,11 @@ def test_find_robot_files(tmp_path: Path) -> None:
         (tmp_path / name).write_text("")
     found = {p.name for p in find_robot_files([tmp_path], omit=[str(tmp_path / "skip*")])}
     assert found == {"x.robot", "y.resource"}
+
+
+def test_a_file_that_cannot_be_decoded_is_empty_and_says_why(tmp_path: Path) -> None:
+    path = tmp_path / "latin1.resource"
+    path.write_bytes(b"*** Keywords ***\nK\n    Log    caf\xe9\n")
+    model = analyze_file(path)
+    assert (model.keywords, model.lines, model.arcs) == ([], set(), set())
+    assert model.error and "utf-8" in model.error
