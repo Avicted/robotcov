@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from html import escape
 from pathlib import Path
 
@@ -28,10 +29,16 @@ def _page(title: str, body: str) -> str:
     )
 
 
+_UNSAFE = re.compile(r"[^A-Za-z0-9._-]")
+_READABLE = 100  # characters of the path in a page name; file names top out at 255 bytes
+
+
 def _slug(path: str) -> str:
-    # The hash keeps `a/b_c` and `a_b/c` apart; the readable part is only for humans.
-    flat = path.replace("/", "_").replace("\\", "_")
-    return f"{flat}.{hashlib.sha1(path.encode()).hexdigest()[:8]}.html"
+    # Only [A-Za-z0-9._-] survives, so a name never carries markup into the index or leaves the
+    # directory. The tail is kept (the file name is the useful part). The hash of the whole
+    # path keeps `a/b_c` and `a_b/c`, and long paths with the same tail, apart.
+    readable = _UNSAFE.sub("_", path)[-_READABLE:]
+    return f"{readable}.{hashlib.sha256(path.encode()).hexdigest()[:8]}.html"
 
 
 def _file_page(f: FileReport, source: str) -> str:
@@ -68,7 +75,7 @@ def write(report: Report, directory: Path) -> Path:
         source = (report.base / f.path).read_text(errors="replace")
         (directory / _slug(f.path)).write_text(_file_page(f, source))
         rows.append(
-            f'<tr><td><a href="{_slug(f.path)}">{escape(f.path)}</a></td>'
+            f'<tr><td><a href="{escape(_slug(f.path))}">{escape(f.path)}</a></td>'
             f"<td>{len(f.keywords) - len(f.missing_keywords)}/{len(f.keywords)}</td>"
             f"<td>{len(f.hit_lines)}/{len(f.lines)}</td>"
             f"<td>{len(f.hit_arcs)}/{len(f.arcs)}</td><td>{f.percent:.0f}%</td></tr>"

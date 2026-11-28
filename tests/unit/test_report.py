@@ -1,5 +1,6 @@
 import json
 import re
+from html.parser import HTMLParser
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -89,3 +90,49 @@ def test_html_pages_of_similarly_named_files_do_not_collide(tmp_path: Path) -> N
     pages = sorted(p.name for p in out.glob("*.html") if p.name != "index.html")
     assert len(pages) == 2
     assert [("a/b_c.resource" in (out / p).read_text()) for p in pages].count(True) == 1
+
+
+def _html_of(tmp_path: Path, *names: str) -> tuple[Path, str]:
+    for name in names:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("*** Keywords ***\nK\n    Log    x\n")
+    rep = report.build(
+        [analyze_file(p) for p in find_robot_files([tmp_path])], CoverageData(), tmp_path
+    )
+    out = tmp_path / "html"
+    return out, htmlreport.write(rep, out).read_text()
+
+
+def test_html_page_names_cannot_inject_markup(tmp_path: Path) -> None:
+    out, index = _html_of(tmp_path, 'x" onmouseover="alert(1).resource', "<b>.resource")
+    hrefs = re.findall(r'href="([^"]*)"', index)
+    assert len(hrefs) == 2
+    for href in hrefs:
+        assert re.fullmatch(r"[A-Za-z0-9._-]+\.html", href), href
+        assert (out / href).is_file()
+    # the hostile name shows as escaped text, never as an attribute of a tag
+    seen: list[str] = []
+
+    class Attrs(HTMLParser):
+        def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+            seen.extend(name for name, _ in attrs)
+
+    Attrs().feed(index)
+    assert "onmouseover" not in seen and "b" not in seen
+    assert "&lt;b&gt;.resource" in index
+
+
+def test_html_deep_paths_do_not_exceed_the_file_name_limit(tmp_path: Path) -> None:
+    deep = "/".join(f"directory_with_a_long_name_{n:02d}" for n in range(9))
+    out, index = _html_of(tmp_path, f"{deep}/k.resource")
+    (href,) = re.findall(r'href="([^"]*)"', index)
+    assert len(href) <= 120
+    assert (out / href).is_file()
+
+
+def test_html_long_paths_with_the_same_tail_stay_apart(tmp_path: Path) -> None:
+    tail = "x" * 150 + "/k.resource"
+    out, index = _html_of(tmp_path, f"a/{tail}", f"b/{tail}")
+    hrefs = re.findall(r'href="([^"]*)"', index)
+    assert len(set(hrefs)) == 2
+    assert all((out / h).is_file() for h in hrefs)
