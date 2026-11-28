@@ -83,9 +83,10 @@ def _combine(args: argparse.Namespace, data_dir: Path) -> int:
     merged = combine(data_dir)
     for path in args.paths:
         merged.update(combine(path))
-    for old in data_dir.glob("data.*.json"):
+    olds = list(data_dir.glob("data.*.json"))
+    write(merged, data_dir)  # first: if this fails, nothing has been deleted
+    for old in olds:
         old.unlink()
-    write(merged, data_dir)
     return 0
 
 

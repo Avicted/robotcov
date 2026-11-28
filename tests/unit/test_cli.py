@@ -56,6 +56,21 @@ def test_combine_adds_other_directories(in_flow: Path, tmp_path: Path) -> None:
     ]
 
 
+def test_a_failed_combine_keeps_the_data(in_flow: Path, tmp_path: Path) -> None:
+    d = tmp_path / "d"
+    main(["--data-dir", str(d), "run", "--", *QUIET, "suite.robot"])
+    before = {p.name: p.read_text() for p in d.glob("data.*.json")}
+
+    def full_disk(data: object, directory: Path) -> Path:
+        raise OSError("no space left on device")
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr("robotcov.cli.write", full_disk)
+        with pytest.raises(OSError):
+            main(["--data-dir", str(d), "combine"])
+    assert {p.name: p.read_text() for p in d.glob("data.*.json")} == before
+
+
 def test_unknown_config_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / "pyproject.toml").write_text("[tool.robotcov]\nbogus = 1\n")
     monkeypatch.chdir(tmp_path)
