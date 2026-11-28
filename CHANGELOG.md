@@ -10,6 +10,10 @@ All notable changes to this project are documented here. The format follows
 - Python 3.15 is supported: Robot 7.0.1 and 7.5.1 pass the unit tests on it, and `make check`
   already ran on it.
 
+### Changed
+- The `pre-commit-hooks` revision is pinned by commit SHA, and `make autoupdate` keeps it so
+  (a tag can be moved; what judges the code must not change between runs).
+
 ### Fixed
 - A truncated, hand-edited or foreign data file makes `report` and `combine` print
   `robotcov: <file>: <reason>` and exit 1, instead of a traceback. Nothing is deleted.

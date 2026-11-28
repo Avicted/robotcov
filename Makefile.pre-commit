@@ -49,5 +49,5 @@ secrets: $(NEED_IMAGE) ## Scan the working tree and the full git history for sec
 	$(IN_IMAGE) gitleaks git --redact --no-banner .
 
 .PHONY: autoupdate
-autoupdate: sync ## Bump the hook revisions in .pre-commit-config.yaml
-	$(IN_IMAGE) prek autoupdate
+autoupdate: sync ## Bump the hook revisions in .pre-commit-config.yaml (kept as commit SHAs)
+	$(IN_IMAGE) prek autoupdate --freeze
