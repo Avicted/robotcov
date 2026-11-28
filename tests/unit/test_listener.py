@@ -1,9 +1,12 @@
+import io
 from pathlib import Path
 
 import pytest
+import robot
 from conftest import FIXTURES
 from conftest import run_suite as run
 
+from robotcov import Listener
 from robotcov.data import combine
 
 
@@ -37,6 +40,35 @@ def test_test_files_are_recorded_too(tmp_path: Path) -> None:
     run(flow / "suite.robot", tmp_path)
     # Filtering to the files a project cares about is the report's job.
     assert rel(combine(tmp_path).lines, flow)["suite.robot"] == {7, 10}
+
+
+def test_an_error_in_one_item_does_not_unbalance_the_frames(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    flow = FIXTURES / "flow"
+    listener = Listener(str(tmp_path))
+    real = Listener._structure
+    failed: list[int] = []
+
+    def flaky(self: Listener, source: str | None, lineno: int, kind: str, data: object) -> None:
+        if not failed:
+            failed.append(lineno)
+            raise RuntimeError("probe")
+        real(self, source, lineno, kind, data)
+
+    monkeypatch.setattr(Listener, "_structure", flaky)
+    robot.run(
+        flow / "suite.robot",
+        listener=listener,
+        output=None,
+        log=None,
+        report=None,
+        stdout=io.StringIO(),
+    )
+    assert failed
+    assert listener._frames == []  # every frame that opened was closed
+    # The keywords are credited whatever happened to the first item.
+    assert rel(listener.data.keywords, flow) == {"flow.resource": {2, 34}}
 
 
 def test_dry_run_records_nothing(tmp_path: Path) -> None:

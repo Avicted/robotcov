@@ -102,12 +102,16 @@ class Listener:
     def end_body_item(self, data: Any, result: Any) -> None:
         if data.type in _CONTAINERS:
             return
-        source, lineno, kind = _source(data), data.lineno, data.type
-        if lineno:
-            if kind in _STATEMENTS:
-                self._event("line", source, lineno)
-            self._structure(source, lineno, kind, data)
-        self._pop(result.status)
+        try:
+            source, lineno, kind = _source(data), data.lineno, data.type
+            if lineno:
+                if kind in _STATEMENTS:
+                    self._event("line", source, lineno)
+                self._structure(source, lineno, kind, data)
+        finally:
+            # Robot logs a listener error and carries on; a frame left open would take every
+            # later event of the run into the wrong parent.
+            self._pop(result.status)
 
     def _structure(self, source: str | None, lineno: int, kind: str, data: Any) -> None:
         owner = type(data).__name__
