@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Release
+
+# A tag vX.Y.Z pushed by `make new-version`'s printed command publishes a GitHub Release with the
+# wheel, the sdist, their checksums and the CHANGELOG notes. Every step is a make target.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # GitHub-hosted only: this job holds a write token, so it never runs on the maintainer's PC
+    # (the self-hosted runner is root-equivalent; see SECURITY.md).
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write # create the release; nothing else gets write access
+    steps:
+      # Full history: release-publish checks that the tag is on master.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: ./.github/actions/dev-image
+
+      # The tag, pyproject.toml, __version__ and the CHANGELOG must agree; then the whole gate,
+      # the build, the checksums and the notes.
+      - name: Gate and build
+        env:
+          TAG: ${{ github.ref_name }}
+        run: make release TAG="$TAG" IMAGE_BUILD=
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: make release-publish TAG="$TAG"

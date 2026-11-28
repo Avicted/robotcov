@@ -216,6 +216,8 @@ release: ## Everything a release ships, from TAG=vX.Y.Z: tag check, the gate, wh
 .PHONY: release-publish
 release-publish: ## Create the GitHub release for TAG=vX.Y.Z from dist/ (after make release; needs gh)
 	@[ -n "$(TAG)" ] || { echo "usage: make release-publish TAG=vX.Y.Z" >&2; exit 1; }
+	@git merge-base --is-ancestor "$(TAG)" origin/master || \
+		{ echo "release: $(TAG) is not on origin/master; releases are cut from master only" >&2; exit 1; }
 	gh release create $(TAG) dist/*.whl dist/*.tar.gz dist/SHA256SUMS --verify-tag \
 		--title "robotcov $(TAG:v%=%)" --notes-file dist/RELEASE_NOTES.md
 
