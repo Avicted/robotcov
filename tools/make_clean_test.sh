@@ -15,8 +15,8 @@ cd "$work" || exit 1
 generated=(
 	.mypy_cache .ruff_cache .pytest_cache .coverage .coverage.host.1234 .coverage-robot
 	.coverage-robot.host.1234 htmlcov htmlcov-robot htmlcov-robot-python coverage.xml
-	coverage-robot.xml robotcov.xml robotcov.json .robotcov .robotcov-parallel results
-	results-parallel dist .pabotsuitenames sbom.cdx.json
+	coverage-robot.xml robotcov.xml robotcov.json .robotcov .robotcov-parallel .robotcov-battle
+	results results-parallel results-battle dist .pabotsuitenames sbom.cdx.json
 )
 kept=(README.md src/keep.py)
 

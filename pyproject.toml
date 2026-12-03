@@ -43,6 +43,9 @@ dev = [
     "robotframework-pabot>=4",
     "robotframework-robocop>=6",
     "pip-audit>=2.7",
+    # Only for `make battle-test`: Robot Framework's acceptance tests import them.
+    "jsonschema>=4",
+    "xmlschema>=3",
 ]
 
 [tool.hatch.build.targets.wheel]

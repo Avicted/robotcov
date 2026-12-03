@@ -98,6 +98,15 @@ def test_a_test_in_only_one_run_is_reported():
     assert battle_check.verdict_diff({}, {"S.A": "PASS"}) == ["S.A: only ran with the listener"]
 
 
+def test_a_run_in_which_most_tests_fail_is_not_a_real_run():
+    mostly_failing = {"S.A": "PASS", "S.B": "FAIL", "S.C": "FAIL"}
+    assert battle_check.unhealthy(mostly_failing) == [
+        "only 1 of 3 tests pass without the listener: not a real run"
+    ]
+    assert battle_check.unhealthy({"S.A": "PASS", "S.B": "FAIL"}) == []  # half is the limit
+    assert battle_check.unhealthy({}) == []
+
+
 def test_a_model_that_crashes_is_a_violation(tmp_path, monkeypatch):
     (tmp_path / "a.robot").write_text("*** Test Cases ***\nT\n    No Operation\n")
 
@@ -115,3 +124,28 @@ def test_a_file_robot_rejects_is_not_a_crash(tmp_path):
     models, problems = battle_check.build_models([tmp_path])
     assert problems == []
     assert [bool(m.error) for m in models] == [True]
+
+
+def test_wrong_arguments_print_the_usage_and_exit_2(capsys):
+    for argv in (
+        [],
+        ["nope"],
+        ["models"],
+        ["subset", "data"],
+        ["verdicts", "a"],
+        ["verdicts", *"abc"],
+    ):
+        assert battle_check.main(argv) == 2, argv
+    assert "battle_check.py models" in capsys.readouterr().err
+
+
+def test_models_command_exits_0_on_clean_files_and_1_on_a_crash(tmp_path, monkeypatch, capsys):
+    (tmp_path / "a.robot").write_text("*** Test Cases ***\nT\n    No Operation\n")
+    assert battle_check.main(["models", str(tmp_path)]) == 0
+    assert "1 file(s) modelled, 0 rejected by Robot" in capsys.readouterr().out
+
+    def boom(*_args, **_kwargs):
+        raise RuntimeError("bang")
+
+    monkeypatch.setattr(battle_check, "analyze_file", boom)
+    assert battle_check.main(["models", str(tmp_path)]) == 1

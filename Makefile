@@ -124,6 +124,13 @@ coverage: example-run ## Reports of the example run: terminal, HTML, XML and JSO
 	$(IN_IMAGE) robotcov report --format term --format html --format xml --format json
 	$(IN_IMAGE) $(EXAMPLE_ENV) sh -c 'coverage combine --quiet && coverage report && coverage html --quiet && coverage xml --quiet'
 
+##@ Battle test
+
+# Not part of check or test-all: it needs the network and runs Robot's own suite twice.
+.PHONY: battle-test
+battle-test: sync ## SLOW, network: robotcov on Robot Framework's own acceptance tests. make battle-test [SUITE=atest/robot/running]
+	$(IN_IMAGE) tools/battle_test.sh $(SUITE)
+
 ##@ CI (the gate: lint, test, test-parallel, build, audit)
 
 .PHONY: check
@@ -224,7 +231,8 @@ clean: ## Remove caches and generated reports (keeps the image)
 	rm -rf .mypy_cache .ruff_cache .pytest_cache
 	rm -rf .coverage .coverage.* htmlcov coverage.xml
 	rm -rf .coverage-robot* htmlcov-robot htmlcov-robot-python coverage-robot.xml
-	rm -rf .robotcov .robotcov-parallel robotcov.xml robotcov.json results results-parallel .pabotsuitenames
+	rm -rf .robotcov .robotcov-parallel .robotcov-battle robotcov.xml robotcov.json
+	rm -rf results results-parallel results-battle .pabotsuitenames
 	rm -rf dist sbom.cdx.json
 
 ##@ Help

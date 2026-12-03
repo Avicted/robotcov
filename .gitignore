@@ -27,6 +27,8 @@ log.html
 report.html
 results/
 results-parallel/
+results-battle/
 .pabotsuitenames
 .robotcov-parallel/
+.robotcov-battle/
 sbom.cdx.json

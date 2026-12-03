@@ -104,6 +104,16 @@ def verdict_diff(plain: dict[str, str], listened: dict[str, str]) -> list[str]:
     return problems
 
 
+def unhealthy(plain: dict[str, str]) -> list[str]:
+    """A run in which most tests fail is a broken environment (a library that does not import
+    fails every suite setup), and comparing it with another such run proves nothing: coverage of
+    test bodies that never ran is meaningless too."""
+    passed = sum(1 for status in plain.values() if status == "PASS")
+    if plain and passed * 2 < len(plain):
+        return [f"only {passed} of {len(plain)} tests pass without the listener: not a real run"]
+    return []
+
+
 def _finish(problems: list[str], ok: str) -> int:
     for p in problems:
         print(p)
@@ -112,17 +122,23 @@ def _finish(problems: list[str], ok: str) -> int:
 
 
 def main(argv: list[str]) -> int:
-    usage = __doc__ or ""
-    if len(argv) < 3 or argv[0] not in {"models", "subset", "verdicts"}:
-        print(usage, file=sys.stderr)
+    command, args = (argv[0], argv[1:]) if argv else ("", [])
+    # Arguments each command needs at least (verdicts: exactly two).
+    needs = {"models": 1, "subset": 2, "verdicts": 2}
+    if (
+        command not in needs
+        or len(args) < needs[command]
+        or (command == "verdicts" and len(args) > 2)
+    ):
+        print(__doc__, file=sys.stderr)
         return 2
-    command, args = argv[0], argv[1:]
     if command == "verdicts":
-        if len(args) != 2:
-            print(usage, file=sys.stderr)
-            return 2
         plain, listened = statuses(Path(args[0])), statuses(Path(args[1]))
-        return _finish(verdict_diff(plain, listened), f"{len(plain)} test(s), same status")
+        passed = sum(1 for status in plain.values() if status == "PASS")
+        return _finish(
+            unhealthy(plain) + verdict_diff(plain, listened),
+            f"{len(plain)} test(s), same status ({passed} pass)",
+        )
     if command == "models":
         roots = [Path(a) for a in args]
         models, problems = build_models(roots)

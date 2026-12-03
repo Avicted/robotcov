@@ -30,6 +30,7 @@ PATH, with the RobotCode extension for editing `.robot` files.
 | test one Robot x Python pair | `make test-cell RF=7.2.2 PY=3.13` | seconds |
 | test every supported Robot x Python pair | `make test-matrix` | a few minutes, downloads Pythons |
 | run every test | `make test-all` | a few minutes |
+| run robotcov on Robot Framework's own acceptance tests (not in `make check`) | `make battle-test` | ~15 minutes, needs the network |
 | run what CI runs (lint, tests, build, audits) | `make check` | a few minutes |
 | format | `make format` | seconds |
 | cut a release (bump, CHANGELOG, lock, gate, commit, tag) | `make new-version minor` | a few minutes |
