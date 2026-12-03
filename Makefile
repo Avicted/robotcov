@@ -18,14 +18,20 @@ CYAN   := \033[36m
 GREEN  := \033[32m
 RESET  := \033[0m
 
-# -t only when attached to a terminal, so colors work interactively while git hooks
-# and CI get plain output. The user is yours: nothing written into the repo is root-owned.
-DEV_RUN = docker run --rm --init $$([ -t 1 ] && echo -t) \
-	--user "$$(id -u):$$(id -g)" -e HOME=$(WORKSPACE)/$(CACHE)/home \
+# The user is yours: nothing written into the repo is root-owned.
+DEV_RUN_ARGS = --user "$$(id -u):$$(id -g)" -e HOME=$(WORKSPACE)/$(CACHE)/home \
 	-v "$(CURDIR):$(WORKSPACE)" -w $(WORKSPACE) $(DEV_IMAGE)
+# -t only when attached to a terminal, so colors work interactively while git hooks
+# and CI get plain output.
+DEV_RUN = docker run --rm --init $$([ -t 1 ] && echo -t) $(DEV_RUN_ARGS)
 
-IN_IMAGE   = $(if $(ROBOTCOV_IN_CONTAINER),,$(DEV_RUN))
-NEED_IMAGE = $(if $(ROBOTCOV_IN_CONTAINER),,dev-image)
+# On the host the tools run in the image; inside it (ROBOTCOV_IN_CONTAINER=1) they run directly.
+ON_HOST    := $(if $(ROBOTCOV_IN_CONTAINER),,1)
+IN_IMAGE    = $(if $(ON_HOST),$(DEV_RUN))
+NEED_IMAGE  = $(if $(ON_HOST),dev-image)
+
+# The hook, PR-check and commit-check targets (prek, gitleaks, Conventional Commits).
+include Makefile.pre-commit
 
 .DEFAULT_GOAL := help
 
@@ -52,8 +58,7 @@ lock: $(NEED_IMAGE) ## Update uv.lock after changing dependencies in pyproject.t
 
 .PHONY: shell
 shell: dev-image sync ## Interactive shell in the development image
-	docker run --rm --init -it --user "$$(id -u):$$(id -g)" -e HOME=$(WORKSPACE)/$(CACHE)/home \
-		-v "$(CURDIR):$(WORKSPACE)" -w $(WORKSPACE) $(DEV_IMAGE) bash
+	docker run --rm --init -it $(DEV_RUN_ARGS) bash
 
 ##@ Test (start with `make test`; `make check` is the CI gate; `make test-all` is everything)
 
@@ -140,9 +145,6 @@ lint: sync ## ruff check, ruff format --check, mypy
 format: sync ## ruff format and ruff check --fix
 	$(IN_IMAGE) sh -c 'ruff check --fix . ; ruff format .'
 
-# The hook, PR-check and commit-check targets (prek, gitleaks, Conventional Commits).
-include Makefile.pre-commit
-
 ##@ Build
 
 .PHONY: build
@@ -224,8 +226,8 @@ audit-image: dev-image ## HIGH/CRITICAL fixable vulnerabilities in the dev image
 # image, which is where the pre-push hook runs `make check`, only the dependency audit runs.
 # CI and `make audit` on the host run both.
 .PHONY: audit
-audit: audit-deps $(if $(ROBOTCOV_IN_CONTAINER),,audit-image) ## Both audits (inside the image: only the dependency audit)
-	@$(if $(ROBOTCOV_IN_CONTAINER),echo "audit: image scan skipped inside the image; run 'make audit' on the host or see CI",true)
+audit: audit-deps $(if $(ON_HOST),audit-image) ## Both audits (inside the image: only the dependency audit)
+	@$(if $(ON_HOST),true,echo "audit: image scan skipped inside the image; run 'make audit' on the host or see CI")
 
 .PHONY: sbom
 sbom: dev-image ## CycloneDX SBOM of the dev image into sbom.cdx.json
