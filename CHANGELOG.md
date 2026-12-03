@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-03
+
 ### Fixed
 - With `include_test_files`, the `Suite Setup`, `Suite Teardown`, `Test Setup` and `Test Teardown`
   settings are lines. Robot runs them and the listener recorded them, but the model had no such
