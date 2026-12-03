@@ -50,6 +50,13 @@ _EXECUTABLE = (
     statements.Continue,
     statements.Setup,
     statements.Teardown,
+    # The settings of a test file. Robot fires each as a SETUP/TEARDOWN keyword at its own line.
+    statements.SuiteSetup,
+    statements.SuiteTeardown,
+    statements.TestSetup,
+    statements.TestTeardown,
+    # A row of a templated test or keyword: it calls the template at the row's line.
+    statements.TemplateArguments,
 )
 
 
@@ -72,6 +79,23 @@ def _ignored(node: statements.Statement) -> bool:
     return any(t.type == Token.COMMENT and IGNORE_MARKER in t.value for t in node.tokens)
 
 
+_LAYOUT = (Token.SEPARATOR, Token.EOL, Token.CONTINUATION, Token.EOS)
+
+
+def _line(node: statements.Statement) -> int:
+    """The line Robot reports for a statement: where its first real token is written.
+
+    That is ``node.lineno`` except for the body of an inline IF continued on the next line,
+    where the parser gives the call the IF's line and Robot the line of the keyword.
+    """
+    return int(next((t.lineno for t in node.tokens if t.type not in _LAYOUT), node.lineno))
+
+
+def _disabled(node: statements.Statement) -> bool:
+    """A fixture whose keyword is `NONE` (any case): Robot runs nothing, so there is no line."""
+    return isinstance(node, statements.Fixture) and (node.name or "").upper() == "NONE"
+
+
 class _Analyzer:
     def __init__(self, path: str, include_tests: bool) -> None:
         self.model = FileModel(path)
@@ -83,6 +107,8 @@ class _Analyzer:
                 for kw in section.body:
                     if isinstance(kw, blocks.Keyword):
                         self._keyword(kw)
+            elif self.include_tests and isinstance(section, blocks.SettingSection):
+                self._body(section.body)
             elif self.include_tests and isinstance(section, blocks.TestCaseSection):
                 for test in section.body:
                     if isinstance(test, blocks.TestCase):
@@ -107,8 +133,8 @@ class _Analyzer:
                 self._loop(node, "while")
             elif _GROUP is not None and isinstance(node, _GROUP):
                 self._group(node)
-            elif isinstance(node, _EXECUTABLE) and not _ignored(node):
-                self.model.lines.add(node.lineno)
+            elif isinstance(node, _EXECUTABLE) and not _ignored(node) and not _disabled(node):
+                self.model.lines.add(_line(node))
 
     def _if(self, node: blocks.If) -> None:
         if _ignored(node.header):

@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- With `include_test_files`, the `Suite Setup`, `Suite Teardown`, `Test Setup` and `Test Teardown`
+  settings are lines. Robot runs them and the listener recorded them, but the model had no such
+  line, so the report dropped the hit. Found by running robotcov on Robot Framework's own
+  acceptance tests.
+- With `include_test_files`, the rows of a templated test (`Test Template`, `[Template]`) are
+  lines: Robot calls the template at each row, and the model had none of them (261 hits dropped
+  in Robot's own acceptance tests).
+- The keyword of an inline `IF` continued on the next line (`IF    cond` then `...    Keyword`) is
+  the line Robot reports, not the `IF` line the parser gave it.
+- A setup or teardown set to `NONE` is not a line: Robot runs nothing for it, and `[Setup]    NONE`
+  used to read as a line no test ever ran.
+
 ## [0.1.1] - 2026-11-28
 
 ### Added

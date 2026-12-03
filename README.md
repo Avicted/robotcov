@@ -69,7 +69,7 @@ Data and reports are build output: add `.robotcov/`, `htmlcov-robot/`, `robotcov
 | | Counted |
 |---|---|
 | Keywords | user keywords called or not |
-| Lines | executable statements: keyword calls, `VAR`, `RETURN`, `BREAK`, `CONTINUE`, `[Setup]`, `[Teardown]`, and the `IF`, `FOR`, `WHILE`, `TRY`, `GROUP` headers |
+| Lines | executable statements: keyword calls, `VAR`, `RETURN`, `BREAK`, `CONTINUE`, `[Setup]`, `[Teardown]` (not when set to `NONE`), and the `IF`, `FOR`, `WHILE`, `TRY`, `GROUP` headers |
 | Branches | `IF`/`ELSE IF`/`ELSE` (and the implicit else), `TRY`'s `EXCEPT`/`ELSE`/`FINALLY`, `FOR`/`WHILE` entered or skipped |
 
 The total is `(lines hit + branch outcomes hit) / (lines + branch outcomes)`, like coverage.py
@@ -114,7 +114,7 @@ shows up at 0% instead of not at all.
 [tool.robotcov]
 source = ["resources", "libraries"]   # where the .robot and .resource files are (default ".")
 omit = ["*/generated/*"]              # globs against the absolute path
-include_test_files = false            # true: measure test case bodies too, not only keywords
+include_test_files = false            # true: measure test case bodies and the `Suite`/`Test Setup`/`Teardown` settings too, not only keywords
 fail_under = 80
 ```
 

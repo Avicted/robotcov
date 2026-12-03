@@ -153,6 +153,72 @@ def test_test_bodies_only_when_asked(tmp_path: Path) -> None:
     assert model(tmp_path, text, "t.robot", include_tests=True).lines == {3}
 
 
+def test_suite_and_test_fixtures_in_settings_are_lines(tmp_path: Path) -> None:
+    # Robot fires a SETUP/TEARDOWN keyword at the setting's own line for each of the four
+    # (probed on 7.5.1), so the model must have them or the hits are dropped from the report.
+    text = """
+        *** Settings ***
+        Suite Setup       Log    ss
+        Suite Teardown    Log    st
+        Test Setup        Log    ts
+        Test Teardown     Log    tt
+
+        *** Test Cases ***
+        T
+            Log    body
+        """
+    assert model(tmp_path, text, "t.robot").lines == set()
+    assert model(tmp_path, text, "t.robot", include_tests=True).lines == {2, 3, 4, 5, 9}
+
+
+def test_template_rows_are_lines(tmp_path: Path) -> None:
+    # A row of a templated test runs the template keyword at the row's first line, as a
+    # keyword call would; the `Test Template` and `[Template]` settings themselves do not run.
+    text = """
+        *** Settings ***
+        Test Template    Log
+
+        *** Test Cases ***
+        T
+            one
+            two    x
+            ...    y
+
+        U
+            [Template]    Log
+            three
+        """
+    assert model(tmp_path, text, "t.robot", include_tests=True).lines == {6, 7, 12}
+
+
+def test_inline_if_keyword_on_a_continuation_line(tmp_path: Path) -> None:
+    # The parser gives the call the IF's line, but Robot reports the keyword at the line it is
+    # written on (probed on 7.5.1: lines 3, 4 and 5 ran), so that is the line the model needs.
+    text = """
+        *** Test Cases ***
+        T
+            IF    True
+            ...    Log    one
+            IF    True    Log    two
+        """
+    assert model(tmp_path, text, "t.robot", include_tests=True).lines == {3, 4, 5}
+
+
+def test_a_fixture_set_to_none_is_not_a_line(tmp_path: Path) -> None:
+    # `NONE`, in any case, switches the fixture off: Robot runs nothing (probed on 7.5.1).
+    text = """
+        *** Settings ***
+        Suite Setup       NONE
+        Test Teardown     none
+
+        *** Test Cases ***
+        T
+            [Setup]    NONE
+            Log    body
+        """
+    assert model(tmp_path, text, "t.robot", include_tests=True).lines == {8}
+
+
 def test_find_robot_files(tmp_path: Path) -> None:
     (tmp_path / "a").mkdir()
     for name in ("a/x.robot", "a/y.resource", "a/z.py", "skip.robot"):
