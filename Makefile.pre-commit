@@ -36,7 +36,7 @@ pre-commit-run: sync ## Run every prek hook on every file (tracked and untracked
 .PHONY: pre-commit-pr-run
 pre-commit-pr-run: sync ## Run the hooks on the files changed in FROM_REF..TO_REF (what CI runs on a PR)
 	@git rev-parse -q --verify '$(FROM_REF)^{commit}' >/dev/null && git rev-parse -q --verify '$(TO_REF)^{commit}' >/dev/null \
-		|| { echo "pre-commit-pr-run: $(FROM_REF)..$(TO_REF) is not a valid range here"; exit 1; }
+		|| { echo "pre-commit-pr-run: $(FROM_REF)..$(TO_REF) is not a valid range here" >&2; exit 1; }
 	$(IN_IMAGE) prek run --show-diff-on-failure --from-ref '$(FROM_REF)' --to-ref '$(TO_REF)'
 
 .PHONY: commit-check

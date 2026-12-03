@@ -53,3 +53,19 @@ def test_overriding_one_end_keeps_the_default_of_the_other(target, expected) -> 
 @pytest.mark.parametrize(("target", "expected"), CASES)
 def test_both_ends_can_be_overridden_from_the_environment(target, expected) -> None:
     assert expected("x", "y") in dry_run(target, FROM_REF="x", TO_REF="y")
+
+
+@pytest.mark.parametrize(
+    ("target", "args"),
+    [("test-cell", []), ("test-cell", ["RF=7.5.1"]), ("release", []), ("release-publish", [])],
+)
+def test_a_missing_argument_prints_usage_to_stderr_and_fails(target, args) -> None:
+    done = subprocess.run(
+        ["make", "-s", "-C", str(ROOT), target, *args],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "ROBOTCOV_IN_CONTAINER": "1"},
+    )
+    assert done.returncode != 0
+    assert done.stderr.startswith(f"usage: make {target} ")
+    assert done.stdout == ""

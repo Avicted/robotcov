@@ -30,6 +30,9 @@ ON_HOST    := $(if $(ROBOTCOV_IN_CONTAINER),,1)
 IN_IMAGE    = $(if $(ON_HOST),$(DEV_RUN))
 NEED_IMAGE  = $(if $(ON_HOST),dev-image)
 
+# Ends a recipe with a usage message on stderr: `test -n "$(X)" || $(call USAGE,X=<value>)`.
+USAGE = { echo "usage: make $@ $(1)" >&2; exit 1; }
+
 # The hook, PR-check and commit-check targets (prek, gitleaks, Conventional Commits).
 include Makefile.pre-commit
 
@@ -64,7 +67,7 @@ shell: dev-image sync ## Interactive shell in the development image
 
 # The example suite (example/) is robotcov's own test bed: its Robot files are measured by
 # robotcov and its Python library by coverage.py (example/coveragerc), in one run.
-ROBOT_COV := env COVERAGE_RCFILE=example/coveragerc robotcov
+EXAMPLE_ENV := env COVERAGE_RCFILE=example/coveragerc
 
 .PHONY: test
 test: test-unit test-example ## FAST, run while developing: unit tests, then the example suite with its coverage gates
@@ -80,13 +83,12 @@ test-unit: sync ## Unit tests of robotcov (pytest under coverage.py, fails below
 # The run itself, no verdict: the data that test-example, test-parallel and coverage read.
 .PHONY: example-run
 example-run: sync
-	$(IN_IMAGE) $(ROBOT_COV) run --python -- --outputdir results --quiet example/tests
+	$(IN_IMAGE) $(EXAMPLE_ENV) robotcov run --python -- --outputdir results --quiet example/tests
 
 .PHONY: test-example
 test-example: example-run ## The example suite under robotcov --python; fails below fail_under (Robot 70%, Python 65%)
 	$(IN_IMAGE) robotcov report
-	$(IN_IMAGE) sh -c 'export COVERAGE_RCFILE=example/coveragerc; \
-		coverage combine --quiet && coverage report >/dev/null'
+	$(IN_IMAGE) $(EXAMPLE_ENV) sh -c 'coverage combine --quiet && coverage report >/dev/null'
 
 # Same suite on two pabot processes; the combined Robot coverage must equal the serial run's.
 .PHONY: test-parallel
@@ -108,7 +110,7 @@ MATRIX := 7.0.1:3.11 7.0.1:3.14 7.0.1:3.15 7.1.1:3.13 7.2.2:3.13 7.3.2:3.12 7.3.
 # throwaway environment, so nothing of the locked dev environment leaks in.
 .PHONY: test-cell
 test-cell: $(NEED_IMAGE) ## Unit tests on ONE Robot x Python pair: make test-cell RF=7.2.2 PY=3.13
-	@test -n "$(RF)" -a -n "$(PY)" || { echo "test-cell: give RF= and PY=, e.g. make test-cell RF=7.2.2 PY=3.13"; exit 1; }
+	@test -n "$(RF)" -a -n "$(PY)" || $(call USAGE,RF=<robot version> PY=<python version>)
 	$(IN_IMAGE) uv run --isolated --no-dev --python $(PY) --with robotframework==$(RF) --with pytest \
 		pytest -q -p no:cacheprovider
 
@@ -127,8 +129,7 @@ test-all: test test-parallel test-matrix ## EVERYTHING that tests: test, test-pa
 .PHONY: coverage
 coverage: example-run ## Reports of the example run: terminal, HTML, XML and JSON for Robot, HTML and XML for Python
 	$(IN_IMAGE) robotcov report --format term --format html --format xml --format json
-	$(IN_IMAGE) sh -c 'export COVERAGE_RCFILE=example/coveragerc; \
-		coverage combine --quiet && coverage report && coverage html --quiet && coverage xml --quiet'
+	$(IN_IMAGE) $(EXAMPLE_ENV) sh -c 'coverage combine --quiet && coverage report && coverage html --quiet && coverage xml --quiet'
 
 ##@ CI (the gate: lint, test, test-parallel, build, audit)
 
@@ -168,8 +169,7 @@ LOCK ?= $(MAKE) lock
 # it never pushes: pushing the tag is what publishes the release (.github/workflows/release.yml).
 .PHONY: new-version
 new-version: ## Next release: bump the version and CHANGELOG, lock, gate, commit and tag. make new-version <major|minor|patch>
-	@[ "$(words $(MAKECMDGOALS))" = 2 ] && [ "$(words $(BUMP))" = 1 ] || \
-		{ echo "usage: make new-version <major|minor|patch>" >&2; exit 1; }
+	@[ "$(words $(MAKECMDGOALS))" = 2 ] && [ "$(words $(BUMP))" = 1 ] || $(call USAGE,<major|minor|patch>)
 	@[ "$$(git rev-parse --abbrev-ref HEAD)" = master ] || \
 		{ echo "release: not on master" >&2; exit 1; }
 	@[ -z "$$(git status --porcelain)" ] || \
@@ -187,7 +187,7 @@ new-version: ## Next release: bump the version and CHANGELOG, lock, gate, commit
 # What the release workflow runs, and what you can run to see what it will publish.
 .PHONY: release
 release: ## Everything a release ships, from TAG=vX.Y.Z: tag check, the gate, wheel and sdist, checksums, notes
-	@[ -n "$(TAG)" ] || { echo "usage: make release TAG=vX.Y.Z" >&2; exit 1; }
+	@[ -n "$(TAG)" ] || $(call USAGE,TAG=vX.Y.Z)
 	$(IN_IMAGE) python tools/release.py check $(TAG)
 	$(MAKE) check
 	$(IN_IMAGE) sh -c 'test -f dist/robotcov-$(TAG:v%=%)-py3-none-any.whl \
@@ -197,7 +197,7 @@ release: ## Everything a release ships, from TAG=vX.Y.Z: tag check, the gate, wh
 # On the host, like audit-image: gh is not in the image and needs the token (GH_TOKEN in CI).
 .PHONY: release-publish
 release-publish: ## Create the GitHub release for TAG=vX.Y.Z from dist/ (after make release; needs gh)
-	@[ -n "$(TAG)" ] || { echo "usage: make release-publish TAG=vX.Y.Z" >&2; exit 1; }
+	@[ -n "$(TAG)" ] || $(call USAGE,TAG=vX.Y.Z)
 	@git merge-base --is-ancestor "$(TAG)" origin/master || \
 		{ echo "release: $(TAG) is not on origin/master; releases are cut from master only" >&2; exit 1; }
 	gh release create $(TAG) dist/*.whl dist/*.tar.gz dist/SHA256SUMS --verify-tag \
