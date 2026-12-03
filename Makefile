@@ -90,16 +90,9 @@ test-example: example-run ## The example suite under robotcov --python; fails be
 	$(IN_IMAGE) robotcov report
 	$(IN_IMAGE) $(EXAMPLE_ENV) sh -c 'coverage combine --quiet && coverage report >/dev/null'
 
-# Same suite on two pabot processes; the combined Robot coverage must equal the serial run's.
 .PHONY: test-parallel
 test-parallel: example-run ## SLOWER: the example under pabot; its combined coverage must equal the serial run's
-	$(IN_IMAGE) sh -c '\
-		robotcov --data-dir .robotcov-parallel run --runner "python -m pabot.pabot --processes 2 --no-pabotlib" \
-			-- --outputdir results-parallel --quiet example/tests >/dev/null && \
-		robotcov --data-dir .robotcov-parallel combine && \
-		robotcov --data-dir .robotcov-parallel report --format json --json-file results-parallel/robotcov.json >/dev/null && \
-		robotcov --data-dir .robotcov report --format json --json-file results/robotcov.json >/dev/null && \
-		cmp results/robotcov.json results-parallel/robotcov.json && echo "parallel == serial"'
+	$(IN_IMAGE) tools/parallel_equals_serial.sh
 
 # Robot x Python cells the unit tests must pass on: the oldest and newest Robot on the oldest
 # Python and the two newest, the releases in between on one Python. The supported range in
