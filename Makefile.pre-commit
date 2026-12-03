@@ -2,11 +2,6 @@
 # (IN_IMAGE, NEED_IMAGE, sync and the colors come from there), so every target runs in the
 # development image, or directly when already inside it. The hooks: .pre-commit-config.yaml.
 # Its ##@ categories are the Makefile's own: `make help` merges same-named ones.
-#
-#   make hooks               run the hooks on every commit, commit message and push
-#   make pre-commit-run      every hook on every file
-#   make pre-commit-pr-run   the hooks on the files changed in FROM_REF..TO_REF (what CI runs)
-#   make commit-check        every commit subject in FROM_REF..TO_REF against Conventional Commits
 
 # The range pre-commit-pr-run and commit-check look at: what a PR from HEAD holds.
 FROM_REF ?= origin/master
