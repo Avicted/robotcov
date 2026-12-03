@@ -14,7 +14,7 @@ cd "$work" || exit 1
 
 mkdir -p src/robotcov tools
 cp "$root"/Makefile* .
-cp "$root"/tools/release.py tools/
+cp "$root"/tools/release.py "$root"/tools/new_version.sh tools/
 printf '[project]\nversion = "0.0.0"\n' >pyproject.toml
 printf '__version__ = "0.0.0"\n' >src/robotcov/__init__.py
 printf 'lock\n' >uv.lock

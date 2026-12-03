@@ -158,24 +158,15 @@ major minor patch: ; @:
 GATE ?= $(MAKE) check
 LOCK ?= $(MAKE) lock
 
-# On the host (git and the prek hooks run there). It edits files, runs the gate, commits and tags;
-# it never pushes: pushing the tag is what publishes the release (.github/workflows/release.yml).
+# On the host (git and the prek hooks run there); the work is in tools/new_version.sh, which
+# reads IN_IMAGE, LOCK and GATE from the environment.
+new-version: export IN_IMAGE := $(IN_IMAGE)
+new-version: export LOCK := $(LOCK)
+new-version: export GATE := $(GATE)
 .PHONY: new-version
 new-version: ## Next release: bump the version and CHANGELOG, lock, gate, commit and tag. make new-version <major|minor|patch>
 	@[ "$(words $(MAKECMDGOALS))" = 2 ] && [ "$(words $(BUMP))" = 1 ] || $(call USAGE,<major|minor|patch>)
-	@[ "$$(git rev-parse --abbrev-ref HEAD)" = master ] || \
-		{ echo "release: not on master" >&2; exit 1; }
-	@[ -z "$$(git status --porcelain)" ] || \
-		{ echo "release: the working tree is not clean" >&2; exit 1; }
-	@base=$$($(IN_IMAGE) python tools/release.py latest $$(git tag --list 'v*')) && \
-	version=$$($(IN_IMAGE) python tools/release.py bump $(BUMP) --base "$$base") && \
-	tag="v$$version" && \
-	{ { $(LOCK) && $(GATE); } || { echo "release: $$tag failed; the edits are left in the tree (git checkout . undoes them)" >&2; exit 1; }; } && \
-	git add pyproject.toml src/robotcov/__init__.py README.md CHANGELOG.md uv.lock && \
-	git commit -q -m "chore(release): $$tag" && \
-	git tag -a "$$tag" -m "robotcov $$version" && \
-	echo "release: $$tag is committed and tagged here. To publish it:" && \
-	echo "  git push origin master $$tag"
+	@tools/new_version.sh $(BUMP)
 
 # What the release workflow runs, and what you can run to see what it will publish.
 .PHONY: release
